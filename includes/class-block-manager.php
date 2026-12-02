@@ -38,6 +38,7 @@ class BlockManager {
 		add_action( 'init', array( $this, 'register_blocks' ) );
 		add_filter( 'block_categories_all', array( $this, 'add_block_category' ), 9999999 );
 		add_filter( 'block_type_metadata_settings', array( $this, 'configure_block_controller_settings' ), 11, 2 );
+		add_filter( 'block_type_metadata', array( $this, 'version_block_assets' ) );
 
 		( Countdown::instance() )->init();
 		InlineLeaf::init();
@@ -104,6 +105,39 @@ class BlockManager {
 				register_block_type_from_metadata( $block_file );
 			}
 		}
+	}
+
+	/**
+	 * Versions this plugin's block stylesheets with the plugin version.
+	 *
+	 * WordPress uses the `version` in `block.json` as the `?ver=` of a block's
+	 * stylesheets. Every Spectra block declares a fixed "3.0.0", so those URLs
+	 * stayed the same from one release to the next. A browser or CDN that had
+	 * cached a block stylesheet kept serving the old copy after an update, while
+	 * the page markup came from the new release. In 1.0.17 the accordion and tabs
+	 * colours moved from inline styles into those stylesheets, so the cached
+	 * 1.0.16 copies left the headers and tab buttons unpainted until the cache
+	 * expired.
+	 *
+	 * Scripts and modules are not affected: they take their version from the
+	 * hash in the build's `.asset.php`. Spectra Pro's blocks live outside this
+	 * plugin's build folder and keep their own version.
+	 *
+	 * @since 1.0.17
+	 *
+	 * @param array<string, mixed> $metadata The block metadata from block.json.
+	 * @return array<string, mixed> The metadata, with `version` set for this plugin's blocks.
+	 */
+	public function version_block_assets( $metadata ) {
+		$file = isset( $metadata['file'] ) && is_string( $metadata['file'] ) ? wp_normalize_path( $metadata['file'] ) : '';
+
+		if ( '' === $file || ! str_starts_with( $file, wp_normalize_path( SPECTRA_BLOCKS_DIR . 'build/blocks/' ) ) ) {
+			return $metadata;
+		}
+
+		$metadata['version'] = SPECTRA_BLOCKS_VER;
+
+		return $metadata;
 	}
 
 	/**

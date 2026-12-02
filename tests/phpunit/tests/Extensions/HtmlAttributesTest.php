@@ -125,18 +125,41 @@ class HtmlAttributesTest extends WP_UnitTestCase {
 	 * An incomplete custom row — a name typed but no value yet — is not rendered.
 	 */
 	public function test_skips_attribute_with_empty_value() {
-		$html = $this->render( array( $this->attr( 'data-foo', '' ) ) );
+		$html = $this->render( array( $this->attr( 'title', '' ) ) );
 
-		$this->assertStringNotContainsString( 'data-foo', $html );
+		$this->assertStringNotContainsString( 'title', $html );
 	}
 
 	/**
 	 * A value of only whitespace counts as empty and is not rendered.
 	 */
 	public function test_skips_attribute_with_whitespace_value() {
-		$html = $this->render( array( $this->attr( 'data-foo', '   ' ) ) );
+		$html = $this->render( array( $this->attr( 'title', '   ' ) ) );
 
-		$this->assertStringNotContainsString( 'data-foo', $html );
+		$this->assertStringNotContainsString( 'title', $html );
+	}
+
+	/**
+	 * A data-* hook with no value is complete: its presence is what a page's
+	 * script or CSS reads (`[data-tabs]`), so it renders as a bare attribute.
+	 */
+	public function test_renders_empty_data_attribute_as_bare_hook() {
+		$html = $this->render( array( $this->attr( 'data-tabs', '' ) ) );
+
+		$this->assertMatchesRegularExpression( '/<div[^>]*\sdata-tabs(?=[\s>])/', $html );
+		$this->assertStringNotContainsString( 'data-tabs=', $html );
+	}
+
+	/**
+	 * The legacy object format the converter stores keeps a bare data-* hook too.
+	 */
+	public function test_keeps_bare_data_attribute_in_legacy_object_format() {
+		$html = HtmlAttributes::instance()->apply_html_attributes(
+			'<div class="wp-block-spectra-container"></div>',
+			$this->block( array( 'htmlAttributes' => array( 'data-tabs' => '' ) ) )
+		);
+
+		$this->assertMatchesRegularExpression( '/<div[^>]*\sdata-tabs(?=[\s>])/', $html );
 	}
 
 	/**
@@ -155,13 +178,13 @@ class HtmlAttributesTest extends WP_UnitTestCase {
 	public function test_keeps_completed_row_beside_empty_one() {
 		$html = $this->render(
 			array(
-				$this->attr( 'data-empty', '' ),
+				$this->attr( 'title', '' ),
 				$this->attr( 'data-set', 'yes' ),
 			)
 		);
 
 		$this->assertStringContainsString( 'data-set="yes"', $html );
-		$this->assertStringNotContainsString( 'data-empty', $html );
+		$this->assertStringNotContainsString( 'title', $html );
 	}
 
 	/**

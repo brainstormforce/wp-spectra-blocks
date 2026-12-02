@@ -592,4 +592,48 @@ class SanitizerTest extends WP_UnitTestCase {
 		$this->assertSame( $once, Sanitizer::escape_style_end_tag( $once ) );
 		$this->assertSame( '', Sanitizer::sanitize_css_value( 'x</script>' ) );
 	}
+
+	/**
+	 * A container prelude is printable only when it keeps to its own block.
+	 *
+	 * @dataProvider container_prelude_cases
+	 *
+	 * @param string $prelude  The `containerQuery` key.
+	 * @param bool   $expected Whether it may be printed after `@container `.
+	 * @return void
+	 */
+	public function test_container_prelude_keeps_to_its_block( string $prelude, bool $expected ): void {
+		$this->assertSame( $expected, Sanitizer::is_container_prelude( $prelude ) );
+	}
+
+	/**
+	 * Preludes the renderer may print, and ones that would leave their block.
+	 *
+	 * @return array<string, array{0: string, 1: bool}>
+	 */
+	public static function container_prelude_cases(): array {
+		return array(
+			'a width'                   => array( '(min-width: 32rem)', true ),
+			'a name and a range'        => array( 'sidebar (width > 20rem)', true ),
+			'a style query with string' => array( 'style(--tone: "dark")', true ),
+			'nested brackets'           => array( 'card ((min-width: 20rem) and (orientation: landscape))', true ),
+			'an escaped quote'          => array( 'style(--q: "a\\"b")', true ),
+			'empty'                     => array( '  ', false ),
+			'a brace'                   => array( '(min-width: 1px)} body{x:y', false ),
+			'a semicolon'               => array( '(min-width: 1px); x', false ),
+			'a comment marker'          => array( '(min-width: 1px) /* swallow', false ),
+			'an unclosed paren'         => array( '(min-width: 32rem', false ),
+			'an unclosed bracket'       => array( '[x', false ),
+			'a stray closing paren'     => array( 'min-width: 32rem)', false ),
+			'crossed brackets'          => array( '([x)]', false ),
+			'an unclosed string'        => array( 'style(--tone: "dark)', false ),
+			'a trailing backslash'      => array( '(min-width: 1px) \\', false ),
+			'a line break in a string'  => array( "style(--a: \"x\ny\")", false ),
+			'a return in a string'      => array( "style(--a: 'x\ry')", false ),
+			'an escaped line break'     => array( "style(--a: \"x\\\ny\")", true ),
+			'a url'                     => array( 'style(--bg: url(a.png))', false ),
+			'a quote in a url'          => array( 'style(--a: url(a")"))', false ),
+			'an escape outside a string' => array( 'style(--a: u\\72l(x))', false ),
+		);
+	}
 }

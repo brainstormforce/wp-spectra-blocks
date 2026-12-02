@@ -18,7 +18,7 @@ $text_color                = $attributes['textColor'] ?? $block->context['spectr
 $text_color_hover          = $attributes['textColorHover'] ?? $block->context['spectra/accordion/textColorHover'] ?? '';
 $background_color          = $attributes['backgroundColor'] ?? $block->context['spectra/accordion/backgroundColor'] ?? '';
 $background_color_hover    = $attributes['backgroundColorHover'] ?? $block->context['spectra/accordion/backgroundColorHover'] ?? '';
-$background_gradient       = $attributes['backgroundGradient'] ?? $block->context['spectra/accordion/backgroundGradient'] ?? '';
+$background_gradient       = $attributes['backgroundGradient'] ?? '';
 $background_gradient_hover = $attributes['backgroundGradientHover'] ?? $block->context['spectra/accordion/backgroundGradientHover'] ?? '';
 
 // Check if the accordion has an available details block or not.

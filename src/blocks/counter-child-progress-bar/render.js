@@ -57,8 +57,6 @@ const Render = ( props ) => {
 			'spectra/counter/suffix': suffix = '',
 			'spectra/counter/thousandSeparator': thousandSeparator,
 			'spectra/counter/decimalPlaces': decimalPlaces = 0,
-			'spectra/counter/progressColor': contextProgressColor,
-			'spectra/counter/progressBackgroundColor': contextProgressBackgroundColor,
 			'spectra/counter/progressSize': progressSize = '300px',
 			'spectra/counter/progressStrokeWidth': progressStrokeWidth = 8,
 			'spectra/counter/prefixColor': contextPrefixColor,
@@ -72,15 +70,11 @@ const Render = ( props ) => {
 	}
 
 	const {
-		progressColor: childProgressColor,
-		progressBackgroundColor: childProgressBackgroundColor,
 		prefixColor: childPrefixColor,
 		suffixColor: childSuffixColor,
 	} = attributes;
 
 	// Use context colors from parent if available, otherwise use child's own colors.
-	const progressColor = contextProgressColor || childProgressColor || '#4A90E2';
-	const progressBackgroundColor = contextProgressBackgroundColor || childProgressBackgroundColor || '#E6E6E6';
 	// Prefix/suffix: Child takes priority over parent context (reversed priority).
 	const prefixColor = childPrefixColor || contextPrefixColor || undefined;
 	const suffixColor = childSuffixColor || contextSuffixColor || undefined;
@@ -161,8 +155,13 @@ const Render = ( props ) => {
 
 	// Configuration for the useSpectraStyles hook.
 	const config = [
-		{ key: 'progressColor', cssVar: '--spectra-counter-progress-color', value: progressColor },
-		{ key: 'progressBackgroundColor', cssVar: '--spectra-counter-progress-bg-color', value: progressBackgroundColor },
+		/*
+		 * `progressColor` and `progressBackgroundColor` are deliberately absent.
+		 * The parent `spectra/counter` owns them, shows the only UI for them and
+		 * now paints them per band; painting either inline here would outrank
+		 * every band. `style.scss` carries the `#4a90e2` / `#e6e6e6` defaults as
+		 * `var()` fallbacks. See this block's `controller.php` for the full note.
+		 */
 		{ key: 'progressSize', cssVar: '--spectra-counter-progress-size', value: progressSize },
 		{ key: 'progressStrokeWidth', cssVar: '--spectra-counter-stroke-width', value: progressStrokeWidth },
 		{ key: 'prefixColor', cssVar: '--spectra-prefix-color', value: prefixColor },

@@ -28,6 +28,19 @@ if ( 'circular' === $counter_style ) :
 	$safe_total_number = max( $total_number ? $total_number : 100, abs( $start_number ), abs( $end_number ) );
 	$start_point       = max( 0, min( 100, ( $start_number / $safe_total_number ) * 100 ) );
 	$start_offset      = ( ( 100 - $start_point ) / 100 ) * $circumference;
+
+	/*
+	 * The two `stroke` presentation attributes below are emitted only when a
+	 * value survives to render. `progressColor` / `progressBackgroundColor` are
+	 * per-device now, so `remove_conflicting_core_attributes()` strips them from
+	 * `$attributes` on `render_block_data` — before `WP_Block` resolves
+	 * `providesContext` — and they are usually empty here.
+	 *
+	 * Nothing is lost: `style.scss` paints `stroke` from the same custom
+	 * property, a CSS rule outranks a presentation attribute, and
+	 * `ResponsiveAttributeCSS` emits that property per band. The guard just
+	 * keeps an invalid `stroke=""` out of the markup.
+	 */
 	?>
 	<div <?php echo spectra_blocks_esc_attributes( $wrapper_attributes ); ?>>
 		<div class="spectra-counter-progress">
@@ -37,7 +50,9 @@ if ( 'circular' === $counter_style ) :
 					cx="50%" 
 					cy="50%" 
 					r="<?php echo esc_attr( $radius ); ?>"
-					stroke="<?php echo esc_attr( $progress_background_color ); ?>"
+					<?php if ( $progress_background_color ) : ?>
+						stroke="<?php echo esc_attr( $progress_background_color ); ?>"
+					<?php endif; ?>
 					stroke-width="<?php echo esc_attr( $progress_stroke_width ? $progress_stroke_width : 8 ); ?>"
 					fill="none"
 				/>
@@ -46,7 +61,9 @@ if ( 'circular' === $counter_style ) :
 					cx="50%" 
 					cy="50%" 
 					r="<?php echo esc_attr( $radius ); ?>"
-					stroke="<?php echo esc_attr( $progress_color ); ?>"
+					<?php if ( $progress_color ) : ?>
+						stroke="<?php echo esc_attr( $progress_color ); ?>"
+					<?php endif; ?>
 					stroke-width="<?php echo esc_attr( $progress_stroke_width ? $progress_stroke_width : 8 ); ?>"
 					fill="none"
 					stroke-linecap="butt"

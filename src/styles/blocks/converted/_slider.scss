@@ -1,0 +1,45 @@
+// Converter-marker rules for the Slider ZIP AI's converter builds from a marked slider
+// (`data-block="spectra/slider"`, the design library's spectra-slider.md), imported by
+// common.scss. The converter puts `spectra-no-frame` on the Slider and on each Slide.
+
+// The same rules run in ZIP AI's preview, which runs this block's own CSS and script: the
+// page a user approves is the page WordPress shows. The preview vendors them from the built
+// common.css (zipwp-credits-saas page-blueprint `npm run vendor:slider`), so a change here
+// reaches it on the next re-vendor.
+
+// These rules only fit the section's content into the slides. The arrows, the dots and
+// the Slider's padding stay as the block draws them: the arrows at the sides, halfway
+// down, and the dots along the bottom, the place a user moves them from in the editor.
+
+// The Slider fills its container: `width: inherit` took the container's own width rule
+// (a slider 1121px wide in a 1200px container). Every slide is as tall as the tallest,
+// its one element filling it, instead of a centred column in a 250px-minimum box that
+// clips its edges. At (0,2,1) and (0,3,1): above the block's defaults and its per-block
+// content rule (0,1,1).
+body .wp-block-spectra-slider.spectra-no-frame {
+	width: 100%;
+}
+
+body .wp-block-spectra-slider.spectra-no-frame .swiper-wrapper {
+	align-items: stretch;
+}
+
+body .wp-block-spectra-slider-child.spectra-no-frame {
+	min-height: 0;
+	overflow: visible;
+}
+
+body .wp-block-spectra-slider-child.spectra-no-frame > .slide-content {
+	min-height: 0;
+	height: 100%;
+	overflow: visible;
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	justify-content: flex-start;
+	gap: 0;
+}
+
+body .wp-block-spectra-slider-child.spectra-no-frame > .slide-content > * {
+	flex: 1 0 auto;
+}

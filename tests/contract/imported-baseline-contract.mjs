@@ -268,9 +268,16 @@ else {
 // label at 0.375em of that, and the editor drops each label below its number. Converted
 // Counter: Spectra's number type and containment off the marked number, and the editor's gap
 // reset — absent: a converted figure renders at 52px with line-height 1, a unit beside it
-// loses its baseline, and the editor drops the number below the root's top. Build only (the
-// rules live in the converted/ partials common.scss imports, so the src sheet holds only the
-// import).
+// loses its baseline, and the editor drops the number below the root's top. Converted Post:
+// the list's fluid grid capped at the block's Columns, each card filling its item, the
+// category and title links in the card's own look, an empty picture box dropped, and the
+// editor's wrappers flattened so the list's classes lay out the posts; the card rules also name
+// a converted Loop Builder (Spectra Pro), whose Template prints the same items, and its page
+// numbers drop Pro's dimming — absent: the owner's
+// Columns does nothing, a lone post stretches across the row, cards in a row stand at
+// different heights, a post with no picture leaves an empty box, and the editor lays the
+// posts out in Spectra's own grid. Build only (the rules live in the converted/ partials
+// common.scss imports, so the src sheet holds only the import).
 const commonBuild = resolve( plugin, 'build/styles/blocks/common.css' );
 if ( ! existsSync( commonBuild ) ) { fail( `build sheet absent: ${commonBuild}` ); }
 else {
@@ -298,9 +305,26 @@ else {
 		{ sel: 'body .wp-block-spectra-counter-child-number.spectra-no-type', decls: [ 'font-size:inherit', 'line-height:inherit', 'contain:none' ] },
 		{ sel: 'body .wp-block-spectra-counter-child-number.spectra-no-type .spectra-counter-number', decls: [ 'contain:none' ] },
 		{ sel: 'body :is(.wp-block-spectra-counter, .wp-block-spectra-counter-child-wrapper).spectra-no-block-gap:where(.is-layout-flow) > :where(*)', decls: [ 'margin-block-start:0' ] },
+		{ sel: 'body .wp-block-spectra-post.spectra-no-frame.spectra-post-fluid-grid .wp-block-spectra-post-template', decls: [ 'grid-template-columns:repeat(auto-fill,minmax(max(min(100%,var(--grid-min,16rem))', 'var(--spectra-post-columns,3)' ] },
+		{ sel: 'body .wp-block-spectra-pro-loop-builder.spectra-no-frame.spectra-post-fluid-grid .wp-block-spectra-pro-loop-builder-child-template:not(.grid--4)', decls: [ 'grid-template-columns:repeat(auto-fill,minmax(max(min(100%,var(--grid-min,16rem))', 'var(--grid-cols,3)' ] },
+		{ sel: 'body .wp-block-spectra-pro-loop-builder.spectra-no-frame.spectra-post-fluid-grid .wp-block-spectra-pro-loop-builder-child-template.grid--4', decls: [ 'grid-template-columns:repeat(auto-fill,minmax(calc(100%', 'var(--grid-cols,4)' ] },
+		{ sel: 'body .wp-block-spectra-post.spectra-no-frame .spectra-post-item', decls: [ 'display:grid' ] },
+		{ sel: 'body .wp-block-spectra-pro-loop-builder.spectra-no-frame .wp-block-spectra-pro-loop-builder-child-template>li', decls: [ 'display:grid' ] },
+		{ sel: 'body :is(.wp-block-spectra-post,.wp-block-spectra-pro-loop-builder).spectra-no-frame :is(.wp-block-post-terms,.wp-block-post-title):not([class*=wp-elements-]) a', decls: [ 'color:inherit' ] },
+		{ sel: 'body :is(.wp-block-spectra-post,.wp-block-spectra-pro-loop-builder).spectra-no-frame :is(.wp-block-post-terms,.wp-block-post-title) a', decls: [ 'text-decoration:none' ] },
+		{ sel: 'body :where(.wp-block-spectra-post,.wp-block-spectra-pro-loop-builder).spectra-no-frame a.wp-block-read-more', decls: [ 'text-decoration:none' ] },
+		{ sel: 'body :where(.wp-block-spectra-post,.wp-block-spectra-pro-loop-builder).spectra-no-frame :is(.wp-block-post-excerpt__excerpt,p.wp-block-post-title)', decls: [ 'margin-block:0' ] },
+		{ sel: 'body :where(.wp-block-spectra-post,.wp-block-spectra-pro-loop-builder).spectra-no-frame :is(.spectra-post-item,.wp-block-spectra-pro-loop-builder-child-template>li)', decls: [ 'margin-block:0' ] },
+		{ sel: 'body :is(.wp-block-spectra-post,.wp-block-spectra-pro-loop-builder).spectra-no-frame .spectra-post-media:not(:has(img))', decls: [ 'display:none' ] },
+		{ sel: 'body :is(.wp-block-spectra-post,.wp-block-spectra-pro-loop-builder).spectra-no-frame .spectra-post-media:not(:has(img))+*', decls: [ 'grid-column:1/-1' ] },
+		{ sel: 'body :where(.wp-block-spectra-pro-loop-builder.spectra-no-frame) a.wp-block-spectra-pro-loop-builder-child-pagination-page-numbers-button', decls: [ 'opacity:1' ] },
+		{ sel: 'body :where(.wp-block-spectra-pro-loop-builder.spectra-no-frame) .wp-block-spectra-pro-loop-builder-child-pagination .wp-block-button__link', decls: [ 'background-color:revert', 'border:revert', 'color:revert', 'padding:revert' ] },
+		{ sel: 'body .wp-block-spectra-post.spectra-no-frame :where(.spectra-post-grid-container)', decls: [ 'display:contents' ] },
+		{ sel: 'body .wp-block-spectra-post.spectra-no-frame :where(.spectra-post-grid-container) > :where(div)', decls: [ 'display:contents' ] },
+		{ sel: 'body .wp-block-spectra-post.spectra-no-frame :where(.spectra-post-grid-container) .spectra-post-loop-wrapper', decls: [ 'display:contents' ] },
 	], 'common' );
 }
-if ( failures === before ) { ok( 'element tier, nav marker, position marker and converted Tabs/Accordion/Countdown/Counter rules present' ); }
+if ( failures === before ) { ok( 'element tier, nav marker, position marker and converted Tabs/Accordion/Countdown/Counter/Post/Loop Builder rules present' ); }
 
 // ---------------------------------------------------------------------------
 // 2. Coupling: A19 keys on SureForms's rendered DOM and state classes. If

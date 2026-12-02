@@ -11,6 +11,7 @@ import { useDispatch, useSelect } from '@wordpress/data';
 import { useSpectraStyles, buildSpectraStyles } from '@spectra-hooks';
 import { removeAnchorTag, spectraClassNames } from '@spectra-helpers';
 import RenderSVG from '@spectra-helpers/render-svg';
+import { resolveTabButtonColours } from './resolve-colours';
 import {
 	colourVarStyles,
 	getResponsivePreviewCss,
@@ -52,7 +53,6 @@ const Render = ( props ) => {
 			'spectra/tabs/icon': tabsIcon,
 			'spectra/tabs/iconPosition': tabsIconPosition,
 			'spectra/tabs/size': tabsIconSize,
-			'spectra/tabs/textColor': inheritedTextColor,
 			'spectra/tabs/styleColorText': inheritedStyleColorText,
 			'spectra/tabs/textColorHover': inheritedTextColorHover,
 			'spectra/tabs/textColorActive': inheritedTextColorActive,
@@ -61,11 +61,9 @@ const Render = ( props ) => {
 			'spectra/tabs/iconColorHover': inheritedIconColorHover,
 			'spectra/tabs/iconColorActive': inheritedIconColorActive,
 			'spectra/tabs/iconColorActiveHover': inheritedIconColorActiveHover,
-			'spectra/tabs/backgroundColor': inheritedBackgroundColor,
 			'spectra/tabs/backgroundColorHover': inheritedBackgroundColorHover,
 			'spectra/tabs/backgroundColorActive': inheritedBackgroundColorActive,
 			'spectra/tabs/backgroundColorActiveHover': inheritedBackgroundColorActiveHover,
-			'spectra/tabs/backgroundGradient': inheritedBackgroundGradient,
 			'spectra/tabs/backgroundGradientHover': inheritedBackgroundGradientHover,
 			'spectra/tabs/backgroundGradientActive': inheritedBackgroundGradientActive,
 			'spectra/tabs/backgroundGradientActiveHover': inheritedBackgroundGradientActiveHover,
@@ -85,7 +83,6 @@ const Render = ( props ) => {
 		iconPosition,
 		flipForRTL,
 		rotation,
-		textColor = inheritedTextColor || inheritedStyleColorText?.color?.text,
 		textColorHover = inheritedTextColorHover,
 		textColorActive = inheritedTextColorActive,
 		textColorActiveHover = inheritedTextColorActiveHover,
@@ -93,11 +90,9 @@ const Render = ( props ) => {
 		iconColorHover = inheritedIconColorHover,
 		iconColorActive = inheritedIconColorActive,
 		iconColorActiveHover = inheritedIconColorActiveHover,
-		backgroundColor = inheritedBackgroundColor,
 		backgroundColorHover = inheritedBackgroundColorHover,
 		backgroundColorActive = inheritedBackgroundColorActive,
 		backgroundColorActiveHover = inheritedBackgroundColorActiveHover,
-		backgroundGradient = inheritedBackgroundGradient,
 		backgroundGradientHover = inheritedBackgroundGradientHover,
 		backgroundGradientActive = inheritedBackgroundGradientActive,
 		backgroundGradientActiveHover = inheritedBackgroundGradientActiveHover,
@@ -106,6 +101,10 @@ const Render = ( props ) => {
 		borderColorActiveHover = inheritedBorderColorActiveHover,
 		size,
 	} = attributes;
+
+	// The button's own custom pick sits in `style.color`, not in `textColor`;
+	// resolved nearest-first exactly as controller.php does for the front end.
+	const { textColor, backgroundColor, backgroundGradient } = resolveTabButtonColours( attributes, props.context );
 
 	// Set the icon and size to use based on the attribute or context.
 	const iconToUse = icon || tabsIcon;

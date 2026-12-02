@@ -275,20 +275,13 @@
 		--spectra-carousel-gap: var(--spectra-carousel-gap-lg, 30px);
 		--spectra-arrow-opacity: var(--spectra-arrow-opacity-lg, 0);
 
-		// Pre-init bands use WordPress core's default viewport bounds (mobile
-		// 480px, tablet 782px), the defaults the resolver also hands Swiper's
-		// breakpoint keys; static CSS cannot follow a theme's own viewport.
-		@media ( max-width: 782px ) {
-			--spectra-carousel-slides: var(--spectra-carousel-slides-md, 2);
-			--spectra-carousel-gap: var(--spectra-carousel-gap-md, 20px);
-			--spectra-arrow-opacity: var(--spectra-arrow-opacity-md, 0);
-		}
-
-		@media ( max-width: 480px ) {
-			--spectra-carousel-slides: var(--spectra-carousel-slides-sm, 1);
-			--spectra-carousel-gap: var(--spectra-carousel-gap-sm, 10px);
-			--spectra-arrow-opacity: var(--spectra-arrow-opacity-sm, 0);
-		}
+		// The desktop band is the base above; the tablet and mobile bands cannot
+		// live here. Static CSS can only hard-code WordPress's default bounds
+		// (mobile 480px, tablet 782px), which a site with custom viewport widths
+		// does not use, so the pre-init slide count would flash wrong until the
+		// script runs. controller.php emits those two bands per block at the
+		// site's REAL breakpoints instead (via get_media_queries()), the same
+		// source Swiper's breakpoint keys come from.
 
 		/* Dynamic arrow styles */
 		.swiper-button-prev,

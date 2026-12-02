@@ -155,10 +155,15 @@ const initSlider = ( sliderId ) => {
 		} );
 	}
 
+	// A visitor who asked for less motion gets no autoplay and no slide animation:
+	// a slide changes in place. Read once when the slider starts.
+	const reduceMotion = !! window.matchMedia?.( '(prefers-reduced-motion: reduce)' )?.matches;
+
 	// Create the Swiper configuration.
 	const config = {
 		...( modules.length > 0 ? { modules } : {} ),
 		...params,
+		...( reduceMotion ? { speed: 0 } : {} ),
 		// Base slider settings.
 		slidesPerView: params.slidesPerView || 1,
 		spaceBetween: 'number' === typeof( params?.spaceBetween ) ? params.spaceBetween : 30,
@@ -204,7 +209,7 @@ const initSlider = ( sliderId ) => {
 		} : false,
 
 		// Autoplay settings - Fixed configuration
-		autoplay: params.autoplay ? {
+		autoplay: params.autoplay && ! reduceMotion ? {
 			delay: params.autoplay.delay || 3000,
 			disableOnInteraction: params.autoplay.disableOnInteraction,
 			pauseOnMouseEnter: params.autoplay.pauseOnMouseEnter,
@@ -308,7 +313,7 @@ const initSlider = ( sliderId ) => {
 	const swiper = new Swiper( swiperContainer, config );
 
 	// Setup enhanced focus management.
-	setupEnhancedFocusManagement( swiper, sliderElement, params );
+	setupEnhancedFocusManagement( swiper, sliderElement, params, reduceMotion );
 
 	// Dispatch event for extensions.
 	const event = new CustomEvent( 'spectra-slider-init', {
@@ -323,8 +328,9 @@ const initSlider = ( sliderId ) => {
 	// Store the Swiper instance on the slider element.
 	sliderElement.swiperInstance = swiper
 
-	// Only add autoplay-related event listeners if autoplay is enabled.
-	if ( params.autoplay ) {
+	// Only add autoplay-related event listeners if autoplay is enabled: never under
+	// reduced motion, where a mouse leaving the slider would otherwise start it.
+	if ( params.autoplay && ! reduceMotion ) {
 		// Touch events - only add custom pause/resume behavior when disableOnInteraction is false
 		// When disableOnInteraction is true, Swiper handles it natively (stops permanently on interaction)
 		if ( params.autoplay.disableOnInteraction === false ) {
@@ -339,12 +345,27 @@ const initSlider = ( sliderId ) => {
 
 		// Mouse events - add pause/resume behavior when pauseOnMouseEnter is true.
 		if ( params.autoplay.pauseOnMouseEnter === true ) {
+			// With disableOnInteraction, autoplay stops for good once the visitor moves the
+			// slider (an arrow, a dot, a swipe, the keyboard): a mouse leaving it afterwards
+			// must not start it again. Swiper marks its own moves (autoplay, loop and hash
+			// fixes) as internal, so any other move is the visitor's.
+			let movedByVisitor = false;
+			if ( params.autoplay.disableOnInteraction === true ) {
+				swiper.on( 'beforeTransitionStart', ( _swiper, _speed, internal ) => {
+					if ( ! internal ) {
+						movedByVisitor = true;
+					}
+				} );
+			}
+
 			swiperContainer.addEventListener( 'mouseenter', () => {
 				swiper.autoplay.stop();
 			} );
 
 			swiperContainer.addEventListener( 'mouseleave', () => {
-				swiper.autoplay.start();
+				if ( ! movedByVisitor ) {
+					swiper.autoplay.start();
+				}
 			} );
 		}
 	}
@@ -362,14 +383,19 @@ function setupAccessibilityFeatures( swiper ) {
 	
 	// Add proper ARIA attributes to slides.
 	slides.forEach( ( slide, index ) => {
+		// In loop mode Swiper moves the slide elements around, so a slide is numbered by
+		// its own index (as Swiper's own labels are), never by where it sits now.
+		const ownIndex = swiper.params.loop ? parseInt( slide.getAttribute( 'data-swiper-slide-index' ), 10 ) : index;
+		const number = Number.isNaN( ownIndex ) ? index + 1 : ownIndex + 1;
+
 		// Ensure proper role and aria attributes.
 		slide.setAttribute( 'role', 'tabpanel' );
 		slide.setAttribute( 'aria-roledescription', 'slide' );
-		slide.setAttribute( 'aria-label', `Slide ${ index + 1 } of ${ slides.length }` );
-		
+		slide.setAttribute( 'aria-label', `Slide ${ number } of ${ slides.length }` );
+
 		// Add unique IDs if not present.
 		if ( ! slide.id ) {
-			slide.id = `slide-${ index + 1 }`;
+			slide.id = `slide-${ number }`;
 		}
 	} );
 }
@@ -437,8 +463,9 @@ function manageSlideFocus( swiper ) {
  * @param {Object}  swiper        The Swiper instance.
  * @param {Element} sliderElement The slider container element.
  * @param {Object}  params        The slider configuration parameters.
+ * @param {boolean} reduceMotion  The visitor asked for less motion: autoplay never starts.
  */
-function setupEnhancedFocusManagement( swiper, sliderElement, params ) {
+function setupEnhancedFocusManagement( swiper, sliderElement, params, reduceMotion ) {
 	// Ensure navigation buttons are always focusable.
 	const prevButton = sliderElement.querySelector( '.swiper-button-prev' );
 	const nextButton = sliderElement.querySelector( '.swiper-button-next' );
@@ -506,7 +533,8 @@ function setupEnhancedFocusManagement( swiper, sliderElement, params ) {
 	
 	// Only add focus-based autoplay management if autoplay is enabled and disableOnInteraction is false
 	// When disableOnInteraction is true, let Swiper handle it natively without any custom interference
-	if ( params.autoplay && params.autoplay.disableOnInteraction === false ) {
+	// Never under reduced motion, where focus leaving the slider would otherwise start autoplay.
+	if ( params.autoplay && ! reduceMotion && params.autoplay.disableOnInteraction === false ) {
 		// Pause autoplay when any interactive element gets focus.
 	sliderElement.addEventListener( 'focusin', () => {
 		if ( swiper.autoplay && swiper.autoplay.running ) {

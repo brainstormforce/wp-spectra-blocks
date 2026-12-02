@@ -183,6 +183,62 @@ class Sanitizer {
 	}
 
 	/**
+	 * Whether a `containerQuery` key is a prelude the renderer can print after
+	 * `@container ` without leaving its block: a name, `(width > 30rem)`,
+	 * `style(--tone: "dark")`. It holds no brace or semicolon, which would close the
+	 * block, and no comment marker; every `(` and `[` closes, and every string
+	 * ends on its own line. An open bracket or string would consume the rest of the
+	 * `<style>` it prints in: this block, every block after it and anything appended
+	 * later. So does what CSS reads as a broken token: a string a line break ends
+	 * (a bad string) and an unquoted `url(` holding a quote (a bad url). A prelude
+	 * has no use for a `url(` or for an escape outside a string, which could spell
+	 * one, so both refuse it.
+	 *
+	 * @since 1.0.17
+	 *
+	 * @param string $prelude The prelude, without `@container`.
+	 * @return bool
+	 */
+	public static function is_container_prelude( string $prelude ): bool {
+		if ( '' === trim( $prelude ) || 1 !== preg_match( '/^(?!.*(?:\/\*|\*\/))[^{};]+$/sD', $prelude ) || 1 === preg_match( '/url\(/i', $prelude ) ) {
+			return false;
+		}
+		$open  = array();
+		$quote = '';
+		$len   = strlen( $prelude );
+		for ( $i = 0; $i < $len; $i++ ) {
+			$char = $prelude[ $i ];
+			if ( '' !== $quote ) {
+				if ( '\\' === $char ) {
+					if ( $i + 1 === $len ) {
+						return false;
+					}
+					++$i;
+					continue;
+				}
+				if ( "\n" === $char || "\r" === $char || "\f" === $char ) {
+					return false;
+				}
+				$quote = $char === $quote ? '' : $quote;
+				continue;
+			}
+			if ( '\\' === $char ) {
+				return false;
+			}
+			if ( '"' === $char || "'" === $char ) {
+				$quote = $char;
+			} elseif ( '(' === $char || '[' === $char ) {
+				$open[] = '(' === $char ? ')' : ']';
+			} elseif ( ')' === $char || ']' === $char ) {
+				if ( array_pop( $open ) !== $char ) {
+					return false;
+				}
+			}
+		}
+		return '' === $quote && array() === $open;
+	}
+
+	/**
 	 * Read a CSS value the way a browser does.
 	 *
 	 * Follows the CSS Syntax input preprocessing and escape rules: CR, CRLF

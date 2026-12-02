@@ -251,7 +251,8 @@ $config = array(
 );
 
 // Prepare custom styles for responsive layout (injected as inline vars).
-$custom_style = array();
+$custom_style         = array();
+$carousel_preinit_css = '';
 if ( 'carousel' === $layout_type ) {
 	$custom_style = array(
 		'--spectra-carousel-slides-lg' => (string) $lg_slides_per_view,
@@ -266,6 +267,34 @@ if ( 'carousel' === $layout_type ) {
 		'--spectra-carousel-gap-sm'    => $sm_space_between . 'px',
 		'--spectra-arrow-opacity-sm'   => (string) $arrow_opacity_sm,
 	);
+
+	// Pre-init slide bands using the site's REAL breakpoints. The static CSS in
+	// style.scss can only hard-code WordPress's 782px/480px defaults, so on a
+	// site with custom viewport widths the server markup and the carousel script
+	// disagree until the script runs — the wrong slide count flashes on load.
+	// These rules switch the same `--spectra-carousel-*` vars at the breakpoints
+	// core actually has in force, scoped to this block so it wins the base rule.
+	$responsive_controls = \SpectraBlocks\Extensions\ResponsiveControls::instance();
+	$media_queries       = $responsive_controls->get_media_queries();
+	$selector            = '.wp-block-spectra-post.spectra-post-carousel-' . $query_id . '.spectra-post-layout-carousel';
+	$bands               = array(
+		'@tablet' => 'md',
+		'@mobile' => 'sm',
+	);
+
+	foreach ( $bands as $band => $suffix ) {
+		if ( empty( $media_queries[ $band ] ) ) {
+			continue;
+		}
+
+		$carousel_preinit_css .= '@media ' . $media_queries[ $band ] . '{' . $selector . '{'
+			. '--spectra-carousel-slides:var(--spectra-carousel-slides-' . $suffix . ');'
+			. '--spectra-carousel-gap:var(--spectra-carousel-gap-' . $suffix . ');'
+			. '--spectra-arrow-opacity:var(--spectra-arrow-opacity-' . $suffix . ');'
+			. '}}';
+	}
+
+	$carousel_preinit_css = \SpectraBlocks\Extensions\ResponsiveControls::sanitize_inline_css( $carousel_preinit_css );
 }
 
 // Get wrapper attributes.

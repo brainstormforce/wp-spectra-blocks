@@ -359,6 +359,12 @@ class Engine {
 		// 'rootRules'     => array( 'html::before' => array( 'display' => 'none' ) ),
 		// ),
 		// ),
+		// 'containerQuery' => array(                                      // `@container` prelude, printed after every @media block
+		// '(min-width: 32rem)' => array(
+		// 'classes'       => array( 'card--row' => array( 'default' => array( 'flex-direction' => 'row' ) ) ),
+		// 'wrapperStyles' => array( '.card--row .card__media' => array( 'width' => '40%' ) ),
+		// ),
+		// ),
 		// )
 		// phpcs:enable Squiz.PHP.CommentedOutCode.Found, Squiz.Commenting.InlineComment.InvalidEndChar
 		//
@@ -567,7 +573,7 @@ class Engine {
 	/**
 	 * Region-keyed V2: render the import's site-wide NON-CLASS buckets
 	 * (`rootStyles` / `wrapperStyles` / `rootRules` / `atRules` / `scopeVars` /
-	 * `presetLock` / `imports` / `mediaQuery`) from the GBS option
+	 * `presetLock` / `imports` / `mediaQuery` / `containerQuery`) from the GBS option
 	 * (`OPTION_KEY_USER_CSS`) into an inline
 	 * stylesheet on every page. The site-wide `classes` + `keyframes` in that
 	 * option are already rendered by `enqueue_stylesheet`/`render_user_classes`,
@@ -656,7 +662,7 @@ class Engine {
 		// GenCssRenderer's schema, so it is rendered separately below. `variables`
 		// carries the user's custom CSS variables (the `/custom-vars` bucket) — it
 		// is site-wide and rendered on the root by GenCssRenderer.
-		$buckets = array( 'rootStyles', 'wrapperStyles', 'rootRules', 'atRules', 'scopeVars', 'presetLock', 'variables', 'imports', 'mediaQuery' );
+		$buckets = array( 'rootStyles', 'wrapperStyles', 'rootRules', 'atRules', 'scopeVars', 'presetLock', 'variables', 'imports', 'mediaQuery', 'containerQuery' );
 		if ( $pro_owns_utility_sheet ) {
 			$buckets[] = 'classes';
 		}

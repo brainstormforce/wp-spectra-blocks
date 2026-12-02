@@ -436,17 +436,21 @@ export const BLOCK_RESPONSIVE_KEYS = Object.freeze( {
 	'spectra/countdown-child-second': [ 'backgroundColorHover', 'backgroundGradientHover', 'textColorHover' ],
 	'spectra/countdown-child-separator': [ 'backgroundColorHover', 'backgroundGradientHover', 'textColorHover' ],
 	'spectra/modal-child-content': [ 'backgroundColorHover', 'backgroundGradientHover', 'textColorHover' ],
-	'spectra/button': [ 'size', 'gap', 'shadowHover', 'iconColor' ],
+	'spectra/button': [ 'size', 'gap', 'shadowHover', 'borderHover', 'iconColor' ],
 	'spectra/buttons': [],
 	'spectra/icon': [ 'size', 'textColor' ],
 	'spectra/icons': [ 'backgroundColorHover', 'backgroundGradientHover' ],
-	'spectra/accordion': [ 'size' ],
+	'spectra/accordion': [ 'size', 'textColor', 'textColorHover', 'backgroundColorHover', 'backgroundGradientHover', 'textColorSecondary', 'textColorHoverSecondary', 'backgroundColorSecondary', 'backgroundColorHoverSecondary', 'backgroundGradientSecondary', 'backgroundGradientHoverSecondary' ],
+	'spectra/accordion-child-item': [ 'textColorHover', 'backgroundColorHover', 'backgroundGradientHover', 'textColorSecondary', 'textColorHoverSecondary', 'backgroundColorSecondary', 'backgroundColorHoverSecondary', 'backgroundGradientSecondary', 'backgroundGradientHoverSecondary' ],
+	'spectra/accordion-child-header': [ 'textColorHover', 'backgroundColorHover', 'backgroundGradientHover' ],
 	'spectra/accordion-child-header-icon': [ 'size', 'textColor' ],
-	'spectra/tabs': [ 'size', 'backgroundColorTertiary', 'backgroundGradientTertiary' ],
+	'spectra/tabs-child-tabpanel': [ 'textColorHover', 'backgroundColorHover', 'backgroundGradientHover' ],
+	'spectra/tabs': [ 'size', 'backgroundColorTertiary', 'backgroundGradientTertiary', 'textColorSecondary', 'textColorHoverSecondary', 'backgroundColorSecondary', 'backgroundColorHoverSecondary', 'backgroundGradientSecondary', 'backgroundGradientHoverSecondary', 'textColorHover', 'textColorActive', 'textColorActiveHover', 'backgroundColor', 'backgroundColorHover', 'backgroundColorActive', 'backgroundColorActiveHover', 'backgroundGradient', 'backgroundGradientHover', 'backgroundGradientActive', 'backgroundGradientActiveHover', 'iconColor', 'iconColorHover', 'iconColorActive', 'iconColorActiveHover', 'borderColorHover', 'borderColorActive', 'borderColorActiveHover' ],
 	'spectra/tabs-child-tab-button': [ 'size', 'gap', 'iconColor' ],
 	'spectra/tabs-child-tab-trigger': [ 'width', 'height', 'minWidth', 'minHeight', 'maxWidth', 'maxHeight', 'backgroundGradient', 'backgroundColorActive', 'backgroundColorActiveHover', 'backgroundColorHover', 'backgroundGradientActive', 'backgroundGradientActiveHover', 'backgroundGradientHover', 'textColorActive', 'textColorActiveHover', 'textColorHover' ],
 	'spectra/countdown': [ 'minWidth', 'minHeight', 'maxWidth', 'maxHeight', 'width', 'height', 'backgroundColorHover', 'backgroundGradientHover', 'textColorHover' ],
-	'spectra/list': [ 'iconSize' ],
+	'spectra/list': [ 'iconSize', 'textColorHover' ],
+	'spectra/list-child-item': [ 'textColorHover' ],
 	'spectra/list-child-icon': [ 'iconSize', 'textColor' ],
 	'spectra/slider': [
 		'arrowBackgroundColorHover',
@@ -475,7 +479,7 @@ export const BLOCK_RESPONSIVE_KEYS = Object.freeze( {
 		'background',
 	],
 	'spectra/popup-builder': [ 'width', 'height', 'background', 'closeIconSize', 'textColor', 'popupOverlayColor', 'closeIconColorHover' ],
-	'spectra/counter': [ 'prefixRightMargin', 'suffixLeftMargin', 'barHeight', 'barBorderRadius' ],
+	'spectra/counter': [ 'prefixRightMargin', 'suffixLeftMargin', 'barHeight', 'barBorderRadius', 'progressColor', 'progressBackgroundColor', 'prefixColor', 'suffixColor' ],
 	'spectra/counter-child-progress-bar': [ 'barHeight', 'barBorderRadius', 'prefixColor', 'suffixColor' ],
 	'spectra/post': [
 		'paginationActiveColor',
@@ -522,6 +526,20 @@ export const BACKWARD_COMPATIBILITY_ATTRIBUTES = {
 export const RESPONSIVE_CONTROLS_PANELS = [
 	'Spacing',
 	'Typography',
+	/*
+	 * Core's Color panel. Every per-device colour a block registers is reset
+	 * from here — the block's own rows (`labelColor`, `backgroundColorHover`,
+	 * …) render into `InspectorControls group="color"` through
+	 * `ColorGradientSettingsDropdown`. Left off this list, a reset in that panel
+	 * never reached `processReset()`: each row's `resetAllFilter` wrote
+	 * `{ key: undefined }` through the router from a stale `attributes.style`,
+	 * so every write re-added the keys the previous one had removed, and core's
+	 * own final `{ style }` write — from its equally stale props — restored them
+	 * all. The root attributes cleared, the `style` bucket kept every colour,
+	 * the projection showed them again, and the page kept painting them.
+	 * Measured on WP 7.1.4 with the Pro Login form, 2026-11-09.
+	 */
+	'Color',
 	'Border & Shadow',
 	'Border',
 	'Shadow',

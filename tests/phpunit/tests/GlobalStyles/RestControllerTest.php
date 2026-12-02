@@ -895,6 +895,58 @@ class RestControllerTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * POST /save: `containerQuery` merges like `mediaQuery` (kebab-normalized
+	 * declarations in each entry), and a prelude that would close its block or
+	 * open a comment is not stored and is reported as `@container <key>`.
+	 *
+	 * @return void
+	 */
+	public function test_save_merges_container_query_and_reports_a_prelude_it_refuses(): void {
+		wp_set_current_user( $this->admin_id );
+
+		$request = new WP_REST_Request( 'POST', '/spectra-blocks/v1/global-styles/save' );
+		$request->set_param( 'scope', 'page' );
+		$request->set_param( 'post_id', self::factory()->post->create() );
+		$request->set_param(
+			'payload',
+			array(
+				'v'              => '1',
+				'containerQuery' => array(
+					'(min-width: 32rem)'           => array(
+						'classes'       => array( 'card--row' => array( 'default' => array( 'flexDirection' => 'row' ) ) ),
+						'wrapperStyles' => array( '.card--row .card__body' => array( 'minWidth' => '0' ) ),
+					),
+					'(min-width: 1px)} body{x:y'   => array( 'wrapperStyles' => array( '.a' => array( 'color' => 'red' ) ) ),
+					'(min-width: 1px) /* swallow' => array( 'wrapperStyles' => array( '.a' => array( 'color' => 'red' ) ) ),
+					'(min-width: 48rem'           => array( 'wrapperStyles' => array( '.a' => array( 'color' => 'red' ) ) ),
+					'style(--tone: "dark)'        => array( 'wrapperStyles' => array( '.a' => array( 'color' => 'red' ) ) ),
+					'style(--tone: "dark")'       => array( 'wrapperStyles' => array( '.tone' => array( 'color' => 'white' ) ) ),
+				),
+			)
+		);
+
+		$response = $this->server->dispatch( $request );
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame(
+			array( '@container (min-width: 1px)} body{x:y', '@container (min-width: 1px) /* swallow', '@container (min-width: 48rem', '@container style(--tone: "dark)' ),
+			$response->get_data()['dropped_at_rules']
+		);
+		$this->assertContains( 'containerQuery', $response->get_data()['buckets'] );
+
+		$stored = get_post_meta( (int) $request->get_param( 'post_id' ), Engine::OPTION_KEY_USER_CSS, true );
+		$this->assertSame(
+			array(
+				'(min-width: 32rem)'    => array(
+					'classes'       => array( 'card--row' => array( 'default' => array( 'flex-direction' => 'row' ) ) ),
+					'wrapperStyles' => array( '.card--row .card__body' => array( 'min-width' => '0' ) ),
+				),
+				'style(--tone: "dark")' => array( 'wrapperStyles' => array( '.tone' => array( 'color' => 'white' ) ) ),
+			),
+			$stored['containerQuery']
+		);
+	}
+
+	/**
 	 * POST /save: `rootRules` merges like `wrapperStyles` (kebab-normalized
 	 * declarations, base and inside `mediaQuery[q]`) but keeps root-headed keys
 	 * only; `atRules` keeps only the anchored keys, with the `@property`

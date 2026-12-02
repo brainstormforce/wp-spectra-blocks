@@ -10,6 +10,10 @@ import { useEffect } from '@wordpress/element';
  */
 import { spectraClassNames } from '@spectra-helpers';
 import { useSpectraStyles } from '@spectra-hooks';
+import {
+        colourVarStyles,
+        getResponsivePreviewCss,
+} from '@spectra-helpers/responsive-preview';
 
 /**
  * The spacing markers a converted item's container wears (zipwp-credits-saas block-converter
@@ -26,6 +30,19 @@ const CONVERTED_CONTAINER_MARKERS = 'spectra-no-padding spectra-no-width spectra
  * @since 1.0.16
  * @return {Element} Element to render.
  */
+/**
+ * The hover text colour, shared down the list chain.
+ *
+ * `spectra/list` > `list-child-item` > `list-child-icon` can each supply it.
+ * Each level emits it on its OWN element and the nearest one wins, which is
+ * the precedence the controllers' `own ?? context` resolution expressed — and
+ * unlike the inline paint it replaces, it survives being per-device.
+ *
+ * @since x.x.x
+ * @type {Object}
+ */
+const LIST_HOVER_VARS = { textColorHover: '--spectra-text-color-hover' };
+
 const Render = ( props ) => {
         const {
                 clientId,
@@ -87,7 +104,8 @@ const Render = ( props ) => {
         // Configuration for the useSpectraStyles hook.
         const config = [
                 { key: 'textColor', value: wpTextColor },
-                { key: 'textColorHover' },
+                // `textColorHover` is per-device now and rides a carrier,
+                // emitted below; `style.scss` applies it ungated.
                 { key: 'backgroundColor', value: wpBackgroundColor },
                 { key: 'backgroundColorHover' },
                 { key: 'backgroundGradient' },
@@ -105,10 +123,19 @@ const Render = ( props ) => {
         const { style, classNames } = useSpectraStyles( attributes, config, customClassNames );
 
         // Use the block props directly
+        // Per-device preview for the canvas — see `helpers/responsive-preview.js`.
+        const responsivePreviewCss = getResponsivePreviewCss( {
+                clientId,
+                attributes,
+                blockName: 'spectra/list-child-item',
+                producers: [ ( attrs ) => colourVarStyles( attrs, LIST_HOVER_VARS ) ],
+        } );
+
         const blockProps = useBlockProps( {
                 className: spectraClassNames( classNames ),
                 style: {
                         ...style,
+                        ...colourVarStyles( attributes, LIST_HOVER_VARS ),
                         marginLeft: `${level * 20}px`, // Add indentation based on level
                         listStyleType: 'none', // Hide the default marker
                 },
@@ -174,6 +201,7 @@ const Render = ( props ) => {
 
         return (
                 <li { ...blockProps }>
+                        { responsivePreviewCss && <style>{ responsivePreviewCss }</style> }
                         <div { ...innerBlocksProps } />
                 </li>
         );

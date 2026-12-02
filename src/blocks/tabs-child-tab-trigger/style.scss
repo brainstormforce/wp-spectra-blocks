@@ -37,33 +37,78 @@
 	// Dynamic styles - specificity (0,2,0) and higher.
 	&[class*="wp-block"] {
 
-		// Variable based CSS - Simple Background Color.
+		/*
+		 * UNGATED, AND CHAINED BACK TO THE RESTING VALUE.
+		 *
+		 * These colours belong to `spectra/tabs`, which shows the only UI for
+		 * them and publishes them as context. This block resolved that context
+		 * and painted the winner INLINE, and inline outranks a stylesheet rule
+		 * of any specificity — so none of it could be per-device.
+		 *
+		 * `spectra/tabs` emits them as custom properties on its own element
+		 * now, and they arrive here by inheritance. The classes these rules used
+		 * to be gated on came from the inline paint, so they no longer appear
+		 * and a gated rule would never fire.
+		 *
+		 * Each state chains back to the state beneath it — active-hover to
+		 * active to rest — because an unset value has to mean "do not change".
+		 * A bare `var()` that resolves to nothing is invalid at computed-value
+		 * time and the property falls back to `unset`, which would clear the
+		 * resting colour rather than leave it alone.
+		 *
+		 * `background-color` and `background-image` replace the `background`
+		 * shorthand throughout. Gated, only one of the colour and gradient
+		 * rules could ever apply; ungated, both do, and two shorthands would
+		 * silently overwrite each other.
+		 *
+		 * The `opacity: var(--spectra-overlay-opacity)` that rode along with
+		 * the background rules is dropped. Neither this block nor the tab
+		 * button declares `overlayOpacity` or ever sets that variable, so the
+		 * declaration only ever resolved to `unset`. Hoisting it would have
+		 * made an ANCESTOR's overlay opacity apply here unconditionally, which
+		 * the gate used to prevent.
+		 *
+		 * Border colours are deliberately still gated below: they have no
+		 * resting counterpart to chain to. `border-color` is not inherited, so
+		 * an ungated rule would resolve to `currentcolor` and clobber the
+		 * border colour core paints from block supports.
+		 */
+		// Gated on the tabs block having authored the colour, or this trigger's own inline paint.
+		:where(.wp-block-spectra-tabs.spectra-has-background-color) &,
 		&.spectra-background-color {
-			background: var(--spectra-background-color);
-			opacity: var(--spectra-overlay-opacity);
+			background-color: var(--spectra-background-color);
 		}
 
-		// Variable based CSS - Simple Background Gradient.
+		:where(.wp-block-spectra-tabs.spectra-has-background-gradient) &,
 		&.spectra-background-gradient {
-			background: var(--spectra-background-gradient);
-			opacity: var(--spectra-overlay-opacity);
+			background-image: var(--spectra-background-gradient);
 		}
 
-		// Border hover support.
+		// Border hover support. Still gated — see the note above.
 		&.spectra-border-color-hover:hover,
 		&.spectra-border-color-hover:focus-visible {
 			border-color: var(--spectra-border-color-hover) !important;
 		}
 
-		// Border active support.
+		// Border active support. Still gated — see the note above.
 		&.spectra-border-color-active.spectra-block-is-active {
 			border-color: var(--spectra-border-color-active) !important;
 		}
 
 		.wp-block-spectra-icons {
-			// Variable based CSS - Icon Color when this is the current tab when set.
+			// Icon colours belong to the tab BUTTON, not to this block, and
+			// these classes come from the icon block's own paint. Untouched.
+
+			/*
+			 * The fallback here was `--spectra-text-color-active` as a bare
+			 * token rather than `var(--spectra-text-color-active)`, so it was
+			 * never a fallback at all: an unset icon colour made the whole
+			 * declaration invalid at computed-value time and `fill` resolved to
+			 * `unset`. Harmless while nothing set the property; `spectra/tabs`
+			 * emits it now, so the rule is reachable and the chain has to work.
+			 */
 			&.spectra-icon-color-active:not(.spectra-custom-svg) {
-				fill: var(--spectra-icon-color-active, --spectra-text-color-active) !important;
+				fill: var(--spectra-icon-color-active, var(--spectra-text-color-active, currentcolor)) !important;
 			}
 
 			// For custom SVGs when active, set color on the SVG element so currentColor works
@@ -77,77 +122,86 @@
 		&.spectra-block-is-active {
 			z-index: 1;
 
-			// Variable based CSS - Background Color when this is the current tab.
-			&.spectra-background-color-active {
-				background: var(--spectra-background-color-active) !important;
+			// Gated on the author of the value: `.spectra-has-*` is placed by the
+			// responsive-controls extension on the block that set it (this block or
+			// its parent). Ungated, an unset carrier computes to `unset` and the
+			// `!important` would wipe whatever was there.
+			:where(.wp-block-spectra-tabs.spectra-has-background-color-active, .wp-block-spectra-tabs.spectra-has-background-color) &,
+			&.spectra-has-background-color-active,
+			&.spectra-background-color {
+				background-color: var(--spectra-background-color-active, var(--spectra-background-color)) !important;
 			}
 
-			// Variable based CSS - Background Gradient when this is the current tab.
-			&.spectra-background-gradient-active {
-				background: var(--spectra-background-gradient-active) !important;
+			:where(.wp-block-spectra-tabs.spectra-has-background-gradient-active, .wp-block-spectra-tabs.spectra-has-background-gradient) &,
+			&.spectra-has-background-gradient-active,
+			&.spectra-background-gradient {
+				background-image: var(--spectra-background-gradient-active, var(--spectra-background-gradient)) !important;
 			}
 
-			// Variable based CSS - Text Color when this is the current tab.
-			&.spectra-text-color-active {
+			:where(.wp-block-spectra-tabs.spectra-has-text-color-active) &,
+			&.spectra-has-text-color-active {
 				color: var(--spectra-text-color-active) !important;
 			}
 
 			// The hover styles for the active tab trigger.
 			&:hover,
 			&:focus-visible {
-				// Variable based CSS - Background Color when this is the current tab.
-				&.spectra-background-color-active-hover {
-					background: var(--spectra-background-color-active-hover) !important;
+
+				:where(.wp-block-spectra-tabs.spectra-has-background-color-active-hover, .wp-block-spectra-tabs.spectra-has-background-color-active, .wp-block-spectra-tabs.spectra-has-background-color) &,
+				&.spectra-has-background-color-active-hover,
+				&.spectra-has-background-color-active,
+				&.spectra-background-color {
+					background-color: var(--spectra-background-color-active-hover, var(--spectra-background-color-active, var(--spectra-background-color))) !important;
 				}
 
-				// Variable based CSS - Background Gradient when this is the current tab.
-				&.spectra-background-gradient-active-hover {
-					background: var(--spectra-background-gradient-active-hover) !important;
+				:where(.wp-block-spectra-tabs.spectra-has-background-gradient-active-hover, .wp-block-spectra-tabs.spectra-has-background-gradient-active, .wp-block-spectra-tabs.spectra-has-background-gradient) &,
+				&.spectra-has-background-gradient-active-hover,
+				&.spectra-has-background-gradient-active,
+				&.spectra-background-gradient {
+					background-image: var(--spectra-background-gradient-active-hover, var(--spectra-background-gradient-active, var(--spectra-background-gradient))) !important;
 				}
 
-				// Variable based CSS - Text Color when this is the current tab.
-				&.spectra-text-color-active-hover {
-					color: var(--spectra-text-color-active-hover) !important;
+				:where(.wp-block-spectra-tabs.spectra-has-text-color-active-hover, .wp-block-spectra-tabs.spectra-has-text-color-active) &,
+				&.spectra-has-text-color-active-hover,
+				&.spectra-has-text-color-active {
+					color: var(--spectra-text-color-active-hover, var(--spectra-text-color-active)) !important;
 				}
 
-				// Variable based CSS - Border Color when this is the current tab and hovered.
+				// Still gated — see the note above.
 				&.spectra-border-color-active-hover {
 					border-color: var(--spectra-border-color-active-hover) !important;
 				}
 			}
 		}
 
-		// The hover styling for this tab trigger.
+		/*
+		 * The hover styling for this tab trigger.
+		 *
+		 * The two trailing `&.spectra-background-*-hover:hover` rules that used
+		 * to follow this block are gone. They were the same declarations
+		 * without `!important` and without `:not(.spectra-block-is-active)`, so
+		 * once these are ungated and the active block above chains its own
+		 * hover, nothing is left for them to do.
+		 */
 		&:hover:not(.spectra-block-is-active) {
 
-			// Variable based CSS - Background Color on Hover.
-			&.spectra-background-color-hover {
-				background: var(--spectra-background-color-hover) !important;
-				opacity: var(--spectra-overlay-opacity);
+			:where(.wp-block-spectra-tabs.spectra-has-background-color-hover, .wp-block-spectra-tabs.spectra-has-background-color) &,
+			&.spectra-has-background-color-hover,
+			&.spectra-background-color {
+				background-color: var(--spectra-background-color-hover, var(--spectra-background-color)) !important;
 			}
 
-			// Variable based CSS - Background Gradient on Hover.
-			&.spectra-background-gradient-hover {
-				background: var(--spectra-background-gradient-hover) !important;
-				opacity: var(--spectra-overlay-opacity);
+			:where(.wp-block-spectra-tabs.spectra-has-background-gradient-hover, .wp-block-spectra-tabs.spectra-has-background-gradient) &,
+			&.spectra-has-background-gradient-hover,
+			&.spectra-background-gradient {
+				background-image: var(--spectra-background-gradient-hover, var(--spectra-background-gradient)) !important;
 			}
 
-			// Variable based CSS - Text Color on Hover.
-			&.spectra-text-color-hover {
+			:where(.wp-block-spectra-tabs.spectra-has-text-color-hover) &,
+			&.spectra-has-text-color-hover {
 				color: var(--spectra-text-color-hover) !important;
 			}
 		}
 
-		// Variable based CSS - Simple Background Color Hover.
-		&.spectra-background-color-hover:hover {
-			background: var(--spectra-background-color-hover);
-			opacity: var(--spectra-overlay-opacity);
-		}
-
-		// Variable based CSS - Simple Background Gradient Hover.
-		&.spectra-background-gradient-hover:hover {
-			background: var(--spectra-background-gradient-hover);
-			opacity: var(--spectra-overlay-opacity);
-		}
 	}
 }

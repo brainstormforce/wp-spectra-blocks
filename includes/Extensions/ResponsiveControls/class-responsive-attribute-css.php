@@ -23,6 +23,45 @@ namespace SpectraBlocks\Extensions\ResponsiveControls;
  * @since 3.0.0
  */
 class ResponsiveAttributeCSS {
+	/*
+	 * The tab surfaces a border colour applies to, per state.
+	 *
+	 * `spectra/tabs` publishes three border colours that the tab button and the
+	 * tab trigger wear. Unlike every other colour in this family they are NOT
+	 * emitted as custom properties, because there is no resting border colour
+	 * to chain back to: `border-color` is not inherited, so an ungated rule
+	 * whose variable is unset resolves to `currentcolor` and clobbers the
+	 * border colour core paints from block supports.
+	 *
+	 * They are emitted as the real property under these selectors instead,
+	 * which means the consumers' stylesheets need no change at all. Their own
+	 * border rules stay gated on their own classes and carry `!important`, so a
+	 * consumer's own value still wins; these apply only where the consumer has
+	 * none and its gated rule therefore never fires.
+	 *
+	 * `build_full_selector()` splits each list and scopes every part to the
+	 * block instance.
+	 *
+	 * @since 1.0.17
+	 * @var string
+	 */
+	private const TAB_SURFACES_HOVER = ' .wp-block-spectra-tabs-child-tab-button:hover, .wp-block-spectra-tabs-child-tab-button:focus-visible, .wp-block-spectra-tabs-child-tab-trigger:hover, .wp-block-spectra-tabs-child-tab-trigger:focus-visible';
+
+	/**
+	 * The same surfaces while the tab is the current one.
+	 *
+	 * @since 1.0.17
+	 * @var string
+	 */
+	private const TAB_SURFACES_ACTIVE = ' .wp-block-spectra-tabs-child-tab-button.spectra-block-is-active, .wp-block-spectra-tabs-child-tab-trigger.spectra-block-is-active';
+
+	/**
+	 * The current tab, hovered.
+	 *
+	 * @since 1.0.17
+	 * @var string
+	 */
+	private const TAB_SURFACES_ACTIVE_HOVER = ' .wp-block-spectra-tabs-child-tab-button.spectra-block-is-active:hover, .wp-block-spectra-tabs-child-tab-button.spectra-block-is-active:focus-visible, .wp-block-spectra-tabs-child-tab-trigger.spectra-block-is-active:hover, .wp-block-spectra-tabs-child-tab-trigger.spectra-block-is-active:focus-visible';
 	/**
 	 * Attribute definitions per block.
 	 *
@@ -178,13 +217,11 @@ class ResponsiveAttributeCSS {
 		),
 		'spectra/counter-child-number'         => array(
 			'prefixColor' => array(
-				'property'  => 'color',
-				'selector'  => ' .spectra-counter-prefix',
+				'property'  => '--spectra-prefix-color',
 				'formatter' => 'format_colour',
 			),
 			'suffixColor' => array(
-				'property'  => 'color',
-				'selector'  => ' .spectra-counter-suffix',
+				'property'  => '--spectra-suffix-color',
 				'formatter' => 'format_colour',
 			),
 		),
@@ -357,6 +394,18 @@ class ResponsiveAttributeCSS {
 				'state'     => ':hover',
 				'formatter' => 'format_shadow',
 			),
+
+			/*
+			 * Only the colour: width and style stay with core's border
+			 * support, which bands them already. `:focus, :hover` mirrors the
+			 * stylesheet rule this replaces, and `format_colour()` splits it
+			 * into one scoped rule per part.
+			 */
+			'borderHover' => array(
+				'property'  => 'border-color',
+				'selector'  => ':focus, :hover',
+				'formatter' => 'format_border_hover_colour',
+			),
 			'size'        => array(
 				'default'   => '16px',
 				'selector'  => ' svg.spectra-icon',
@@ -393,10 +442,222 @@ class ResponsiveAttributeCSS {
 			),
 		),
 		'spectra/accordion'                    => array(
-			'size' => array(
+
+			/*
+			 * THE ACCORDION COLOUR CHAIN — the accordion's own slot.
+			 *
+			 * Three blocks nest — accordion > child-item > child-header — and
+			 * each level may supply the same colour. `controller.php` resolves
+			 * the chain in PHP (`own ?? item context ?? accordion context`) and
+			 * paints the winner INLINE on the consumer. Inline outranks a
+			 * stylesheet rule of any specificity, so nothing could be banded
+			 * while that held.
+			 *
+			 * These four are the values the CHILD ITEM consumes. Registering
+			 * them here is enough on its own: it makes
+			 * `remove_conflicting_core_attributes()` strip them from `$attrs`
+			 * before `WP_Block` resolves `providesContext`, so the item's
+			 * controller sees nothing to paint and stops pinning them inline.
+			 * The item's OWN values are untouched and still win, exactly as
+			 * before, because their inline paint is driven by an attribute the
+			 * item really has.
+			 *
+			 * `textColor` is emitted as a real property on the accordion and
+			 * reaches the item by inheritance. The three hover values travel as
+			 * CUSTOM PROPERTIES instead, because `:hover` on the accordion would
+			 * mean "anywhere in the accordion" where it has to mean "on this
+			 * item". The item's `style.scss` owns the three hover states and
+			 * reads the carrier, so the value and the state that applies it stay
+			 * where each belongs.
+			 *
+			 * They were briefly emitted as real properties under a descendant
+			 * selector reaching the item. That works, but only while the item's
+			 * own hover value stays an inline paint: the descendant rule scores
+			 * (0,6,0) and the item's own rule would score (0,5,0), so making the
+			 * item's own value per-device would have silently inverted the
+			 * precedence between them. Carriers order by nesting instead, and
+			 * nesting is the one thing a deeper level always wins.
+			 *
+			 * The accordion declares no `backgroundColor` / `backgroundGradient`
+			 * of its own — it publishes those two context keys regardless, which
+			 * is why they are on the dead-context-key list in #1025 — so there
+			 * is no rest-state background to band here.
+			 *
+			 * The six `…Secondary` values are NOT here. They belong to the
+			 * header, which sits inside the item and would inherit the item's
+			 * colours instead. Giving them a home needs a separate carrier
+			 * variable and is its own change.
+			 *
+			 * @since 1.0.17
+			 */
+			'textColor'                        => array(
+				'property'  => 'color',
+				'formatter' => 'format_colour',
+			),
+			'textColorHover'                   => array(
+				'property'  => '--spectra-text-color-hover',
+				'formatter' => 'format_colour',
+			),
+			'backgroundColorHover'             => array(
+				'property'  => '--spectra-background-color-hover',
+				'formatter' => 'format_colour',
+			),
+
+			'backgroundGradientHover'          => array(
+				'property'  => '--spectra-background-gradient-hover',
+				'formatter' => 'format_colour',
+			),
+
+			/*
+			 * THE HEADER'S SLOT.
+			 *
+			 * These six are worn by `accordion-child-header`, which sits inside
+			 * the child item. They cannot use the plain `--spectra-text-color`
+			 * names: the item wears those itself, and the header would inherit
+			 * the item's colour instead of the `…Secondary` one meant for it.
+			 * So they travel under `--spectra-header-*`, which the header's
+			 * `style.scss` reads in preference to the plain name — and falls
+			 * back to the plain name last, preserving the old behaviour where a
+			 * header with no Secondary anywhere takes the item's colour.
+			 *
+			 * Emitting these from here under a DESCENDANT selector reaching the
+			 * header was the obvious alternative and loses on both tie-breaks.
+			 * The generator scopes rules as
+			 * `{class}{class}{class}[data-spectra-id]`, so a parent rule
+			 * reaching the header is one class MORE specific than the header's
+			 * own; and CSS is emitted innermost-first, so source order favours
+			 * the ancestor too. A carrier on each element sidesteps the contest:
+			 * the nearest ancestor simply wins, which is the precedence the PHP
+			 * chain had.
+			 *
+			 * @since 1.0.17
+			 */
+			'textColorSecondary'               => array(
+				'property'  => '--spectra-header-text-color',
+				'formatter' => 'format_colour',
+			),
+			'textColorHoverSecondary'          => array(
+				'property'  => '--spectra-header-text-color-hover',
+				'formatter' => 'format_colour',
+			),
+			'backgroundColorSecondary'         => array(
+				'property'  => '--spectra-header-background-color',
+				'formatter' => 'format_colour',
+			),
+			'backgroundColorHoverSecondary'    => array(
+				'property'  => '--spectra-header-background-color-hover',
+				'formatter' => 'format_colour',
+			),
+			'backgroundGradientSecondary'      => array(
+				'property'  => '--spectra-header-background-gradient',
+				'formatter' => 'format_colour',
+			),
+			'backgroundGradientHoverSecondary' => array(
+				'property'  => '--spectra-header-background-gradient-hover',
+				'formatter' => 'format_colour',
+			),
+			'size'                             => array(
 				'default'   => '24px',
 				'selector'  => ' span span svg.spectra-icon',
 				'formatter' => 'format_svg_size',
+			),
+		),
+
+		/*
+		 * The middle link. Same six carriers, emitted on the ITEM, so they
+		 * override the accordion's for the headers inside this one item and are
+		 * in turn overridden by a header's own — pure inheritance, no
+		 * specificity contest.
+		 *
+		 * The item never painted these itself; it only published them as
+		 * context for the header to resolve. Registering them here is what
+		 * gives them somewhere to land.
+		 *
+		 * @since 1.0.17
+		 */
+		'spectra/accordion-child-item'         => array(
+
+			/*
+			 * The item's OWN hover colours, on the same carriers the accordion
+			 * publishes. Emitted here they sit one level nearer the element that
+			 * reads them, so an item's own value beats the accordion's for that
+			 * item and only that item — no specificity, just nesting.
+			 *
+			 * `style.scss` applies them, ungated, in the item's three hover
+			 * states. The classes that used to gate those rules came from the
+			 * inline paint these registrations replace, so they no longer exist.
+			 *
+			 * There are no rest-state counterparts: the item declares no
+			 * `textColor` / `backgroundColor` / `backgroundGradient` of its own,
+			 * so its rest colour is the accordion's, inherited.
+			 *
+			 * @since 1.0.17
+			 */
+			'textColorHover'                   => array(
+				'property'  => '--spectra-text-color-hover',
+				'formatter' => 'format_colour',
+			),
+			'backgroundColorHover'             => array(
+				'property'  => '--spectra-background-color-hover',
+				'formatter' => 'format_colour',
+			),
+			'backgroundGradientHover'          => array(
+				'property'  => '--spectra-background-gradient-hover',
+				'formatter' => 'format_colour',
+			),
+			'textColorSecondary'               => array(
+				'property'  => '--spectra-header-text-color',
+				'formatter' => 'format_colour',
+			),
+			'textColorHoverSecondary'          => array(
+				'property'  => '--spectra-header-text-color-hover',
+				'formatter' => 'format_colour',
+			),
+			'backgroundColorSecondary'         => array(
+				'property'  => '--spectra-header-background-color',
+				'formatter' => 'format_colour',
+			),
+			'backgroundColorHoverSecondary'    => array(
+				'property'  => '--spectra-header-background-color-hover',
+				'formatter' => 'format_colour',
+			),
+			'backgroundGradientSecondary'      => array(
+				'property'  => '--spectra-header-background-gradient',
+				'formatter' => 'format_colour',
+			),
+			'backgroundGradientHoverSecondary' => array(
+				'property'  => '--spectra-header-background-gradient-hover',
+				'formatter' => 'format_colour',
+			),
+		),
+
+		/*
+		 * The last link. These three are the header's OWN attributes and win
+		 * over both ancestors simply by being set on the header element itself.
+		 *
+		 * They had to be registered together with the six above: with the
+		 * header's inline paint gone they would otherwise have no way to reach
+		 * the page at all.
+		 *
+		 * There is no rest-state counterpart because the header declares none —
+		 * `controller.php` read `$attributes['textColor']` and friends, but
+		 * `block.json` never declared them, so those reads always fell straight
+		 * through to context.
+		 *
+		 * @since 1.0.17
+		 */
+		'spectra/accordion-child-header'       => array(
+			'textColorHover'          => array(
+				'property'  => '--spectra-header-text-color-hover',
+				'formatter' => 'format_colour',
+			),
+			'backgroundColorHover'    => array(
+				'property'  => '--spectra-header-background-color-hover',
+				'formatter' => 'format_colour',
+			),
+			'backgroundGradientHover' => array(
+				'property'  => '--spectra-header-background-gradient-hover',
+				'formatter' => 'format_colour',
 			),
 		),
 		'spectra/accordion-child-header-icon'  => array(
@@ -410,24 +671,229 @@ class ResponsiveAttributeCSS {
 			),
 		),
 		'spectra/tabs'                         => array(
-			'backgroundColorTertiary'    => array(
+
+			/*
+			 * THE TAB BUTTON AND TRIGGER'S SLOT.
+			 *
+			 * Eleven colours the tab buttons and triggers wear. Unlike the
+			 * panel's set below, these need no carrier: the consumers already
+			 * read exactly these names, and the panel — the only other subtree
+			 * under this element — reads `--spectra-panel-*` instead, so
+			 * nothing collides.
+			 *
+			 * Emitted as plain custom properties on this element rather than as
+			 * real properties under a descendant selector. A descendant rule
+			 * would score one class higher than a consumer's own rule, so the
+			 * day a consumer's own colour becomes per-device the precedence
+			 * would invert — the trap the accordion hit and had to undo. The
+			 * consumers' own values are still inline paints today and still
+			 * win; when they are banded later they will win by nesting.
+			 *
+			 * The consumers' stylesheets apply these, ungated, each state
+			 * chaining back to the state beneath it so an unset value means
+			 * "do not change".
+			 *
+			 * Icon and border colours are NOT here. The icon classes are
+			 * applied to a descendant element by the button's `controller.php`
+			 * rather than by the wrapper, so they need handling of their own;
+			 * and `border-color` has no resting counterpart to chain back to —
+			 * it is not inherited, so an ungated rule would resolve to
+			 * `currentcolor` and clobber the border colour core paints from
+			 * block supports.
+			 *
+			 * @since 1.0.17
+			 */
+			'textColorHover'                   => array(
+				'property'  => '--spectra-text-color-hover',
+				'formatter' => 'format_colour',
+			),
+			'textColorActive'                  => array(
+				'property'  => '--spectra-text-color-active',
+				'formatter' => 'format_colour',
+			),
+			'textColorActiveHover'             => array(
+				'property'  => '--spectra-text-color-active-hover',
+				'formatter' => 'format_colour',
+			),
+			'backgroundColor'                  => array(
+				'property'  => '--spectra-background-color',
+				'formatter' => 'format_colour',
+			),
+			'backgroundColorHover'             => array(
+				'property'  => '--spectra-background-color-hover',
+				'formatter' => 'format_colour',
+			),
+			'backgroundColorActive'            => array(
+				'property'  => '--spectra-background-color-active',
+				'formatter' => 'format_colour',
+			),
+			'backgroundColorActiveHover'       => array(
+				'property'  => '--spectra-background-color-active-hover',
+				'formatter' => 'format_colour',
+			),
+			'backgroundGradient'               => array(
+				'property'  => '--spectra-background-gradient',
+				'formatter' => 'format_colour',
+			),
+			'backgroundGradientHover'          => array(
+				'property'  => '--spectra-background-gradient-hover',
+				'formatter' => 'format_colour',
+			),
+			'backgroundGradientActive'         => array(
+				'property'  => '--spectra-background-gradient-active',
+				'formatter' => 'format_colour',
+			),
+
+			/*
+			 * The icon colours, held back from the first tab-colour change.
+			 *
+			 * Their classes were applied to a DESCENDANT element by the tab
+			 * button's `controller.php`, not by the wrapper, so ungating them
+			 * was a separate piece of work from the text and background set.
+			 * The button's `style.scss` reads these properties directly now,
+			 * each state chaining back to the one beneath it.
+			 *
+			 * FontAwesome icons paint `fill` and custom SVGs paint `color`, so
+			 * the stylesheet gives each its own chain from the same properties.
+			 *
+			 * @since 1.0.17
+			 */
+
+			/*
+			 * Border colours — real properties, not carriers. See the note on
+			 * `TAB_SURFACES_HOVER` for why these alone cannot be chained.
+			 *
+			 * @since 1.0.17
+			 */
+			'borderColorHover'                 => array(
+				'property'  => 'border-color',
+				'selector'  => self::TAB_SURFACES_HOVER,
+				'formatter' => 'format_colour',
+			),
+			'borderColorActive'                => array(
+				'property'  => 'border-color',
+				'selector'  => self::TAB_SURFACES_ACTIVE,
+				'formatter' => 'format_colour',
+			),
+			'borderColorActiveHover'           => array(
+				'property'  => 'border-color',
+				'selector'  => self::TAB_SURFACES_ACTIVE_HOVER,
+				'formatter' => 'format_colour',
+			),
+
+			'iconColor'                        => array(
+				'property'  => '--spectra-icon-color',
+				'formatter' => 'format_colour',
+			),
+			'iconColorHover'                   => array(
+				'property'  => '--spectra-icon-color-hover',
+				'formatter' => 'format_colour',
+			),
+			'iconColorActive'                  => array(
+				'property'  => '--spectra-icon-color-active',
+				'formatter' => 'format_colour',
+			),
+			'iconColorActiveHover'             => array(
+				'property'  => '--spectra-icon-color-active-hover',
+				'formatter' => 'format_colour',
+			),
+
+			'backgroundGradientActiveHover'    => array(
+				'property'  => '--spectra-background-gradient-active-hover',
+				'formatter' => 'format_colour',
+			),
+
+			/*
+			 * THE TAB PANEL'S SLOT.
+			 *
+			 * `spectra/tabs` declares these six, shows the only UI for them and
+			 * publishes them as context; `tabs-child-tabpanel` resolved them and
+			 * painted the winner INLINE. Inline outranks a stylesheet rule of
+			 * any specificity, so the base value applied at every width.
+			 *
+			 * They travel under `--spectra-panel-*` rather than the plain
+			 * `--spectra-text-color` names because the tabs block publishes TWO
+			 * colour sets from one element: the primary set that the tab buttons
+			 * and triggers wear, and this `…Secondary` set that the panel wears.
+			 * `tabs > tab-wrapper > tab-trigger` and `tabs > tabpanel` are
+			 * different subtrees, but both inherit from the same element, so one
+			 * set of names cannot carry both values.
+			 *
+			 * The panel's own three hover colours are registered alongside, on
+			 * the same carriers. Emitted on the panel they sit one level nearer
+			 * whatever reads them, so the panel's own value wins over the tabs'
+			 * — the precedence the PHP chain had — and it wins by NESTING, which
+			 * a deeper element always does, rather than by specificity.
+			 *
+			 * @since 1.0.17
+			 */
+			'textColorSecondary'               => array(
+				'property'  => '--spectra-panel-text-color',
+				'formatter' => 'format_colour',
+			),
+			'textColorHoverSecondary'          => array(
+				'property'  => '--spectra-panel-text-color-hover',
+				'formatter' => 'format_colour',
+			),
+			'backgroundColorSecondary'         => array(
+				'property'  => '--spectra-panel-background-color',
+				'formatter' => 'format_colour',
+			),
+			'backgroundColorHoverSecondary'    => array(
+				'property'  => '--spectra-panel-background-color-hover',
+				'formatter' => 'format_colour',
+			),
+			'backgroundGradientSecondary'      => array(
+				'property'  => '--spectra-panel-background-gradient',
+				'formatter' => 'format_colour',
+			),
+			'backgroundGradientHoverSecondary' => array(
+				'property'  => '--spectra-panel-background-gradient-hover',
+				'formatter' => 'format_colour',
+			),
+			'backgroundColorTertiary'          => array(
 				'property'  => 'background-color',
 				'formatter' => 'format_colour',
 			),
-			'backgroundGradientTertiary' => array(
+			'backgroundGradientTertiary'       => array(
 				'property'  => 'background-image',
 				'formatter' => 'format_colour',
 			),
-			'size'                       => array(
+			'size'                             => array(
 				'default'   => '16px',
 				'selector'  => ' .wp-block-spectra-tabs-child-tab-button > svg',
 				'formatter' => 'format_svg_size',
 			),
 		),
+
+		/*
+		 * The panel's OWN hover colours, on the same carriers the tabs block
+		 * publishes. One level nearer, so they win for this panel only.
+		 *
+		 * There are no rest-state counterparts: `controller.php` reads
+		 * `textColor`, `backgroundColor` and `backgroundGradient`, but
+		 * `block.json` declares none of them, so those reads always fell
+		 * straight through to the tabs' `…Secondary` context.
+		 *
+		 * @since 1.0.17
+		 */
+		'spectra/tabs-child-tabpanel'          => array(
+			'textColorHover'          => array(
+				'property'  => '--spectra-panel-text-color-hover',
+				'formatter' => 'format_colour',
+			),
+			'backgroundColorHover'    => array(
+				'property'  => '--spectra-panel-background-color-hover',
+				'formatter' => 'format_colour',
+			),
+			'backgroundGradientHover' => array(
+				'property'  => '--spectra-panel-background-gradient-hover',
+				'formatter' => 'format_colour',
+			),
+		),
 		'spectra/tabs-child-tab-button'        => array(
 			'iconColor' => array(
-				'property'  => 'fill',
-				'selector'  => ' .spectra-button__icon',
+				'property'  => '--spectra-icon-color',
 				'formatter' => 'format_colour',
 			),
 			'size'      => array(
@@ -475,50 +941,50 @@ class ResponsiveAttributeCSS {
 				'property' => 'max-height',
 			),
 		),
+
+		/*
+		 * The trigger's own state colours are carriers, not real properties: its
+		 * stylesheet reads `--spectra-*-active` / `-hover` on the element and
+		 * falls back to the tabs block's, so the trigger's own value wins by
+		 * being nearer. Emitted as real properties they lost to the `!important`
+		 * chain that reads the carriers, and the editor's preview already painted
+		 * the carriers.
+		 */
 		'spectra/tabs-child-tab-trigger'       => array(
 			'backgroundColorActive'         => array(
-				'property'  => 'background',
-				'selector'  => '.spectra-block-is-active',
+				'property'  => '--spectra-background-color-active',
 				'formatter' => 'format_colour',
 			),
 			'backgroundColorActiveHover'    => array(
-				'property'  => 'background',
-				'selector'  => '.spectra-block-is-active:hover, .spectra-block-is-active:focus-visible',
+				'property'  => '--spectra-background-color-active-hover',
 				'formatter' => 'format_colour',
 			),
 			'backgroundColorHover'          => array(
-				'property'  => 'background',
-				'selector'  => ':hover:not(.spectra-block-is-active)',
+				'property'  => '--spectra-background-color-hover',
 				'formatter' => 'format_colour',
 			),
 			'backgroundGradientActive'      => array(
-				'property'  => 'background',
-				'selector'  => '.spectra-block-is-active',
+				'property'  => '--spectra-background-gradient-active',
 				'formatter' => 'format_colour',
 			),
 			'backgroundGradientActiveHover' => array(
-				'property'  => 'background',
-				'selector'  => '.spectra-block-is-active:hover, .spectra-block-is-active:focus-visible',
+				'property'  => '--spectra-background-gradient-active-hover',
 				'formatter' => 'format_colour',
 			),
 			'backgroundGradientHover'       => array(
-				'property'  => 'background',
-				'selector'  => ':hover:not(.spectra-block-is-active)',
+				'property'  => '--spectra-background-gradient-hover',
 				'formatter' => 'format_colour',
 			),
 			'textColorActive'               => array(
-				'property'  => 'color',
-				'selector'  => '.spectra-block-is-active',
+				'property'  => '--spectra-text-color-active',
 				'formatter' => 'format_colour',
 			),
 			'textColorActiveHover'          => array(
-				'property'  => 'color',
-				'selector'  => '.spectra-block-is-active:hover, .spectra-block-is-active:focus-visible',
+				'property'  => '--spectra-text-color-active-hover',
 				'formatter' => 'format_colour',
 			),
 			'textColorHover'                => array(
-				'property'  => 'color',
-				'selector'  => ':hover:not(.spectra-block-is-active)',
+				'property'  => '--spectra-text-color-hover',
 				'formatter' => 'format_colour',
 			),
 			'backgroundGradient'            => array(
@@ -547,13 +1013,11 @@ class ResponsiveAttributeCSS {
 		),
 		'spectra/counter-child-progress-bar'   => array(
 			'prefixColor'     => array(
-				'property'  => 'color',
-				'selector'  => ' .spectra-counter-progress-label .spectra-counter-prefix',
+				'property'  => '--spectra-prefix-color',
 				'formatter' => 'format_colour',
 			),
 			'suffixColor'     => array(
-				'property'  => 'color',
-				'selector'  => ' .spectra-counter-progress-label .spectra-counter-suffix',
+				'property'  => '--spectra-suffix-color',
 				'formatter' => 'format_colour',
 			),
 			'barHeight'       => array(
@@ -566,21 +1030,84 @@ class ResponsiveAttributeCSS {
 			),
 		),
 		'spectra/counter'                      => array(
-			'barHeight'         => array(
+
+			/*
+			 * Published to `counter-child-progress-bar` as context and consumed
+			 * there as a custom property. Emitted on the COUNTER, not the child:
+			 * the property inherits, so one banded declaration on the parent
+			 * reaches the child without the child needing to resolve anything
+			 * per band.
+			 *
+			 * The child's controller must not also set these inline — an inline
+			 * declaration outranks a stylesheet rule of any specificity, so the
+			 * base value would apply at every width. Same trap the `barHeight`
+			 * comment in that controller already records.
+			 *
+			 * @since 1.0.17
+			 */
+
+			/*
+			 * PREFIX AND SUFFIX COLOUR — the child wins, so both levels emit
+			 * the same custom property and let nesting decide.
+			 *
+			 * This one had inverted. `counter-child-number` and
+			 * `counter-child-progress-bar` emitted their OWN value as a real
+			 * `color` under a descendant selector, while the value this block
+			 * publishes travelled in `--spectra-prefix-color`, painted inline
+			 * on the child by its controller. The children's `style.scss`
+			 * applies that variable with `!important`, so the parent's value
+			 * beat the child's own banded rule — the opposite of the
+			 * `child ?? context` precedence their controllers express.
+			 *
+			 * It broke when the children's own keys were registered: before
+			 * that the inline variable carried the CHILD's value, because the
+			 * controller resolved `child ?? context` before painting. Once the
+			 * child's attribute was stripped, the same variable started
+			 * carrying the parent's value instead, and nothing was left to
+			 * out-rank it.
+			 *
+			 * Both levels now emit `--spectra-prefix-color` / `--spectra-suffix-color`
+			 * on their own element. The child's sits nearer whatever reads it,
+			 * so the child wins again — and does so per band, which the real
+			 * property under a descendant selector could not.
+			 *
+			 * No stylesheet change was needed: both children already read these
+			 * variables, with `currentColor` / `inherit` fallbacks for the case
+			 * where no level sets one.
+			 *
+			 * @since 1.0.17
+			 */
+			'prefixColor'             => array(
+				'property'  => '--spectra-prefix-color',
+				'formatter' => 'format_colour',
+			),
+			'suffixColor'             => array(
+				'property'  => '--spectra-suffix-color',
+				'formatter' => 'format_colour',
+			),
+			'progressColor'           => array(
+				'property'  => '--spectra-counter-progress-color',
+				'formatter' => 'format_colour',
+			),
+			'progressBackgroundColor' => array(
+				'property'  => '--spectra-counter-progress-bg-color',
+				'formatter' => 'format_colour',
+			),
+			'barHeight'               => array(
 				'property'  => '--spectra-counter-bar-height',
 				'formatter' => 'format_length',
 			),
-			'barBorderRadius'   => array(
+			'barBorderRadius'         => array(
 				'property'  => '--spectra-counter-bar-border-radius',
 				'formatter' => 'format_length',
 			),
-			'prefixRightMargin' => array(
+			'prefixRightMargin'       => array(
 				'property'  => 'margin-right',
 				'default'   => '0px',
 				'selector'  => ' .wp-block-spectra-counter-child-number .spectra-counter-prefix, .spectra-counter-progress-label .spectra-counter-prefix',
 				'formatter' => 'format_counter_margin',
 			),
-			'suffixLeftMargin'  => array(
+			'suffixLeftMargin'        => array(
 				'property'  => 'margin-left',
 				'default'   => '0px',
 				'selector'  => ' .wp-block-spectra-counter-child-number .spectra-counter-suffix, .spectra-counter-progress-label .spectra-counter-suffix',
@@ -588,12 +1115,71 @@ class ResponsiveAttributeCSS {
 			),
 		),
 		'spectra/list'                         => array(
-			'iconSize' => array(
+
+			/*
+			 * HOVER TEXT COLOUR, SHARED DOWN THE LIST CHAIN.
+			 *
+			 * `spectra/list` > `list-child-item` > `list-child-icon` can each
+			 * supply this, and each consumer resolved `own ?? context` and
+			 * painted the winner INLINE. Inline outranks a stylesheet rule of
+			 * any specificity, so none of it could be per-device.
+			 *
+			 * All three levels read and write the SAME name, and there is only
+			 * one slot here — unlike the accordion and tabs, no level publishes
+			 * two different values for the same property — so no carrier is
+			 * needed. Each emits `--spectra-text-color-hover` on its own
+			 * element and the nearest one wins.
+			 *
+			 * `list-child-icon` needs no change at all: its rules key off its
+			 * OWN classes, which come from its own paint and are untouched, and
+			 * its `:not()` guard still excludes it from the item's inherit rule.
+			 *
+			 * The `textColor` these two also publish is not here: neither block
+			 * declares it, so it is a dead context key, listed as such in #1025.
+			 *
+			 * @since 1.0.17
+			 */
+			'textColorHover' => array(
+				'property'  => '--spectra-text-color-hover',
+				'formatter' => 'format_colour',
+			),
+			'iconSize'       => array(
 				'default'   => '10px',
 				'selector'  => ' :where(.wp-block-spectra-list-child-icon) > svg',
 				'formatter' => 'format_svg_size',
 			),
 		),
+		'spectra/list-child-item'              => array(
+
+			/*
+			 * HOVER TEXT COLOUR, SHARED DOWN THE LIST CHAIN.
+			 *
+			 * `spectra/list` > `list-child-item` > `list-child-icon` can each
+			 * supply this, and each consumer resolved `own ?? context` and
+			 * painted the winner INLINE. Inline outranks a stylesheet rule of
+			 * any specificity, so none of it could be per-device.
+			 *
+			 * All three levels read and write the SAME name, and there is only
+			 * one slot here — unlike the accordion and tabs, no level publishes
+			 * two different values for the same property — so no carrier is
+			 * needed. Each emits `--spectra-text-color-hover` on its own
+			 * element and the nearest one wins.
+			 *
+			 * `list-child-icon` needs no change at all: its rules key off its
+			 * OWN classes, which come from its own paint and are untouched, and
+			 * its `:not()` guard still excludes it from the item's inherit rule.
+			 *
+			 * The `textColor` these two also publish is not here: neither block
+			 * declares it, so it is a dead context key, listed as such in #1025.
+			 *
+			 * @since 1.0.17
+			 */
+			'textColorHover' => array(
+				'property'  => '--spectra-text-color-hover',
+				'formatter' => 'format_colour',
+			),
+		),
+
 		'spectra/list-child-icon'              => array(
 			'textColor' => array(
 				'property'  => 'color',
@@ -1174,6 +1760,13 @@ class ResponsiveAttributeCSS {
 		}
 
 		foreach ( $defs as $attr => $def ) {
+			// The key being painted, for formatters whose behaviour depends on
+			// which attribute a value came from (`format_colour` resolves a
+			// palette slug only for the attributes core stores one in).
+			if ( is_array( $def ) ) {
+				$def['attribute'] = $attr;
+			}
+
 			// Get attribute value or use default if not set.
 			$value = isset( $attrs[ $attr ] ) ? $attrs[ $attr ] : ( $def['default'] ?? null );
 
@@ -1598,6 +2191,69 @@ class ResponsiveAttributeCSS {
 	}
 
 	/**
+	 * Emit a per-device hover border colour out of the stored border object.
+	 *
+	 * `borderHover` is an object, but only `color` is ever painted: the blocks
+	 * deliberately leave width and style to core's own border support, which is
+	 * already per-device. So this lifts the one member out and hands it to
+	 * `format_colour()`, which owns the colour validation, the refusal of values
+	 * carrying `;{}`, and the comma-list split that turns `:focus, :hover` into
+	 * one correctly scoped rule each.
+	 *
+	 * Delegating rather than emitting here keeps the Style Engine bypass in one
+	 * place. A hover border colour is almost always `rgb()`, straight from the
+	 * editor's picker, and the engine drops those -- the measurement is written
+	 * up on `format_colour()`.
+	 *
+	 * WHY THE DECLARATION IS EMITTED WHOLE.
+	 *
+	 * Registering an attribute as responsive strips it from the root before
+	 * render, so `controller.php` never sees `borderHover` and never adds the
+	 * `.spectra-border-hover` class that its stylesheet rule waits for. That
+	 * rule is unreachable from here on, which is why the colour is painted
+	 * directly instead of through `--spectra-border-hover-color`. `!important`
+	 * is kept so specificity against a theme matches the rule it replaces.
+	 *
+	 * @since 1.0.17
+	 * @param mixed                $val   The stored border object, or a bare colour string.
+	 * @param array<string, mixed> $def   The attribute definition; carries `property` and `selector`.
+	 * @param array<string, mixed> $attrs All attributes of the block being painted.
+	 * @return array<string, string>|array<int, array<string, string>>|null A rule, a list of
+	 *         them when the selector is a comma list, or null when there is nothing to paint.
+	 */
+	private static function format_border_hover_colour( $val, $def = array(), $attrs = array() ) {
+		$colour = is_array( $val ) ? ( $val['color'] ?? '' ) : $val;
+		$rules  = self::format_colour( $colour, $def, $attrs );
+
+		if ( null === $rules ) {
+			return null;
+		}
+
+		/*
+		 * Kept `!important` so the rule outranks a rest border colour core
+		 * paints inline or through a preset class, exactly as the gated rule it
+		 * replaces did; `format_colour()` itself never adds importance.
+		 */
+		$important = static function ( array $rule ): array {
+			$rule['style_attr'] = preg_replace( '/;$/', ' !important;', (string) ( $rule['style_attr'] ?? '' ) );
+			return $rule;
+		};
+
+		if ( isset( $rules['style_attr'] ) ) {
+			return $important( $rules );
+		}
+
+		$out = array();
+		foreach ( $rules as $rule ) {
+			if ( is_array( $rule ) ) {
+				$out[] = $important( $rule );
+			}
+		}
+
+		return $out;
+	}
+
+	/**
 	 * Format SVG size value for CSS.
 	 *
 	 * Sets both width and height properties for SVG elements.
@@ -1704,6 +2360,8 @@ class ResponsiveAttributeCSS {
 			return null;
 		}
 
+		$colour = self::resolve_palette_slug( $colour, $def );
+
 		$suffix = ( $def['selector'] ?? '' ) . ( $def['state'] ?? '' );
 
 		/*
@@ -1751,6 +2409,135 @@ class ResponsiveAttributeCSS {
 			'selector'   => $suffix,
 			'style_attr' => $style_attr,
 		);
+	}
+
+	/**
+	 * The attributes core stores a palette pick in as its SLUG.
+	 *
+	 * Core's colour support writes a palette pick to these as the slug and a
+	 * custom pick to `style.color`; every other colour attribute registered
+	 * here stores a CSS value. Resolution is limited to these two so a stored
+	 * keyword that happens to share a name with a preset — core's default
+	 * palette declares `black` and `white` — is never rewritten anywhere else.
+	 *
+	 * @since 1.0.17
+	 * @var string[]
+	 */
+	private const CORE_SLUG_ATTRIBUTES = array( 'textColor', 'backgroundColor' );
+
+	/**
+	 * Palette slugs per site and theme, filled by `palette_slugs()`.
+	 *
+	 * @since 1.0.17
+	 * @var array<string, array<string, true>>
+	 */
+	private static $palette_slugs = array();
+
+	/**
+	 * Resolve a palette slug to the preset property the theme defines for it.
+	 *
+	 * Core stores a palette pick as its SLUG — `textColor: 'vivid-cyan-blue'` —
+	 * and paints it with a `has-vivid-cyan-blue-color` class rather than a
+	 * value. Registering such an attribute here has
+	 * `remove_conflicting_core_attributes()` strip it before the wrapper is
+	 * built, so the class never appears and this generator is the only paint
+	 * left. Emitted as the bare word, `color:vivid-cyan-blue` is not a colour
+	 * and the parser drops it: the accordion's `textColor` lost its palette
+	 * colour on the front end while the editor, which keeps core's class, still
+	 * showed it.
+	 *
+	 * Resolved the way core itself resolves a slug: to the
+	 * `--wp--preset--color--<slug>` property the theme's stylesheet declares,
+	 * with the slug kebab-cased the way `WP_Theme_JSON` names the property —
+	 * `base2` is declared as `--wp--preset--color--base-2`. Only a value on one
+	 * of the attributes core stores a slug in is considered, and only a slug
+	 * the theme declares is touched, so a keyword such as `transparent`, a
+	 * named colour, a hex or a `var()` passes through as it always did, and a
+	 * slug the theme does not know is left alone — on that theme the preset
+	 * property would be undefined, so nothing is lost by not guessing.
+	 *
+	 * @since 1.0.17
+	 * @param string               $colour The stored value, already trimmed and screened.
+	 * @param array<string, mixed> $def    The attribute definition; `attribute` names the key being painted.
+	 * @return string The preset `var()` for a known slug, otherwise `$colour` unchanged.
+	 */
+	private static function resolve_palette_slug( string $colour, array $def ): string {
+		if ( ! in_array( $def['attribute'] ?? '', self::CORE_SLUG_ATTRIBUTES, true ) ) {
+			return $colour;
+		}
+
+		if ( ! preg_match( '/^[A-Za-z0-9_-]+$/', $colour ) ) {
+			return $colour;
+		}
+
+		$slugs = self::palette_slugs();
+
+		if ( ! isset( $slugs[ $colour ] ) ) {
+			return $colour;
+		}
+
+		$name = function_exists( '_wp_to_kebab_case' ) ? _wp_to_kebab_case( $colour ) : $colour;
+
+		return "var(--wp--preset--color--{$name})";
+	}
+
+	/**
+	 * The palette slugs the theme declares, keyed by slug.
+	 *
+	 * Read once per request, site and theme: `wp_get_global_settings()` merges
+	 * theme.json with user global styles, which is not free, and this runs for
+	 * every colour the generator paints. Keyed by site as well as stylesheet
+	 * because the user palette is per site, so a request that renders two
+	 * sites' content is never served the other site's slugs; and forgotten on
+	 * `switch_theme` and `switch_blog` for the same reason.
+	 *
+	 * @since 1.0.17
+	 * @return array<string, true> Slug map; empty when the theme declares none.
+	 */
+	private static function palette_slugs(): array {
+		static $hooked = false;
+
+		if ( ! $hooked && function_exists( 'add_action' ) ) {
+			add_action( 'switch_theme', array( __CLASS__, 'reset_palette_slug_cache' ) );
+			add_action( 'switch_blog', array( __CLASS__, 'reset_palette_slug_cache' ) );
+			$hooked = true;
+		}
+
+		$key = ( function_exists( 'get_current_blog_id' ) ? get_current_blog_id() : 0 ) . '|' . ( function_exists( 'get_stylesheet' ) ? get_stylesheet() : '' );
+
+		if ( isset( self::$palette_slugs[ $key ] ) ) {
+			return self::$palette_slugs[ $key ];
+		}
+
+		$slugs    = array();
+		$settings = function_exists( 'wp_get_global_settings' ) ? wp_get_global_settings( array( 'color', 'palette' ) ) : array();
+
+		foreach ( is_array( $settings ) ? $settings : array() as $origin ) {
+			foreach ( is_array( $origin ) ? $origin : array() as $preset ) {
+				if ( is_array( $preset ) && isset( $preset['slug'] ) && is_string( $preset['slug'] ) && '' !== $preset['slug'] ) {
+					$slugs[ $preset['slug'] ] = true;
+				}
+			}
+		}
+
+		self::$palette_slugs[ $key ] = $slugs;
+
+		return $slugs;
+	}
+
+	/**
+	 * Forget the cached palette slugs.
+	 *
+	 * Hooked to `switch_theme` and `switch_blog`. Also for anything that
+	 * changes the palette mid-request through the `wp_theme_json_data_*`
+	 * filters, tests included, after it has cleaned core's own cache with
+	 * `wp_clean_theme_json_cache()`.
+	 *
+	 * @since 1.0.17
+	 * @return void
+	 */
+	public static function reset_palette_slug_cache(): void {
+		self::$palette_slugs = array();
 	}
 
 	/**
@@ -3354,6 +4141,45 @@ class ResponsiveAttributeCSS {
 		);
 
 		return isset( $scale_map[ $val ] ) ? $scale_map[ $val ] : null;
+	}
+
+	/**
+	 * The marker classes for every registered attribute a block has authored.
+	 *
+	 * One class per attribute with a value on any device, `spectra-has-{attr}`
+	 * in kebab case. Consumer stylesheets gate the rules that read a parent's
+	 * context carriers on these, so a chain like
+	 * `var(--spectra-background-color-hover) !important` exists only where
+	 * someone set that colour. Without the gate an unset custom property makes
+	 * the declaration invalid at computed-value time, which computes to
+	 * `unset`; with `!important` that wipes whatever was there, core's own
+	 * block-supports background included.
+	 *
+	 * Registering an attribute strips it from the root before render, so the
+	 * class the block's controller used to add from the inline paint is gone.
+	 * This is its replacement, read from the same store the generator paints.
+	 *
+	 * @since 1.0.17
+	 * @param string               $block_name The block name.
+	 * @param array<string, mixed> $attrs      The block's attributes, store included.
+	 * @return string[] The marker classes, possibly empty.
+	 */
+	public static function authored_marker_classes( string $block_name, array $attrs ): array {
+		$definitions = apply_filters( 'spectra_blocks_responsive_attr_definitions', self::ATTR_DEFINITIONS );
+		$block_defs  = is_array( $definitions ) ? ( $definitions[ $block_name ] ?? array() ) : array();
+		$classes     = array();
+
+		if ( ! is_array( $block_defs ) ) {
+			return $classes;
+		}
+
+		foreach ( array_keys( $block_defs ) as $attr ) {
+			if ( self::attr_authored_on_any_device( (string) $attr, $attrs ) ) {
+				$classes[] = 'spectra-has-' . strtolower( (string) preg_replace( '/([a-z0-9])([A-Z])/', '$1-$2', (string) $attr ) );
+			}
+		}
+
+		return $classes;
 	}
 
 	/**

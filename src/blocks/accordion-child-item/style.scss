@@ -20,9 +20,37 @@ $default-border-radius: 2px;
 		// Variable based CSS - Text Color.
 		&.spectra-text-color {
 			color: var(--spectra-text-color);
+		}
 
-			// When there's a text color, everything inside should inherit.
-			[class*="wp-block"]:not(.spectra-text-color) {
+		/*
+		 * When there's a text color, everything inside should inherit — except
+		 * the header, which resolves its own colour chain in its stylesheet
+		 * and falls back to this item's `--spectra-text-color` itself when
+		 * nothing nearer sets one.
+		 *
+		 * `.spectra-text-color` used to be that exclusion: the header carried
+		 * it from its inline paint. The paint is gone and the class with it,
+		 * so this rule — one class more specific than anything in the
+		 * header's stylesheet — started overriding the header's Secondary
+		 * colours at rest and on hover. The header's descendants still
+		 * inherit, and now from the header rather than from here.
+		 *
+		 * The colour can be this item's own or the accordion's. The item's
+		 * controller used to paint the accordion's Text colour on every item
+		 * (`.spectra-text-color`), so this rule fired for both. The accordion's
+		 * colour now reaches the item by inheritance, with no class on the
+		 * item, so a heading in the panel kept the theme's heading colour
+		 * (Astra's `h1`) on the front end while the canvas showed the
+		 * accordion's. The accordion's author marker opens the gate instead,
+		 * as the tabs block's does for its panels.
+		 *
+		 * A child that authored a colour of its own keeps it, however it is
+		 * painted: core's class, the generator's marker, or the inline variable.
+		 */
+		&.spectra-text-color,
+		:where(.wp-block-spectra-accordion.spectra-has-text-color) & {
+
+			[class*="wp-block"]:not(.has-text-color):not(.spectra-has-text-color):not(.spectra-text-color):not(.wp-block-spectra-accordion-child-header) {
 				color: inherit;
 			}
 		}
@@ -42,49 +70,63 @@ $default-border-radius: 2px;
 		&:focus-within,
 		&.is-active {
 
-			// Variable based CSS - Text Color on Hover.
-			&.spectra-text-color-hover {
+			/*
+			 * Ungated. These three used to sit behind `.spectra-text-color-hover`
+			 * and friends, classes that came from the inline paint the per-device
+			 * registrations replace — with the paint gone the classes never
+			 * appear, so a gated rule would never apply.
+			 *
+			 * The carrier is resolved on THIS element, so it picks up the item's
+			 * own value if it has one and the accordion's, inherited, if it does
+			 * not. That is the precedence the PHP chain had.
+			 *
+			 * With no hover colour anywhere the declaration is invalid at
+			 * computed-value time and falls back to `unset`. For `color` that is
+			 * inherit, which is exactly this item's rest colour, since the item
+			 * declares none of its own and takes the accordion's. For the other
+			 * two it is the initial value, and the item has no rest background
+			 * either. So an unset hover value still means "do not change".
+			 *
+			 * `background-image` rather than the `background` shorthand: the
+			 * shorthand also resets `background-color`, which the rule above it
+			 * sets.
+			 */
+			// Gated on the author of the value: `.spectra-has-*` is placed by the
+			// responsive-controls extension on the block that set it (this block or
+			// its parent). Ungated, an unset carrier computes to `unset` and the
+			// `!important` would wipe whatever was there.
+			:where(.wp-block-spectra-accordion.spectra-has-text-color-hover) &,
+			&.spectra-has-text-color-hover {
 				color: var(--spectra-text-color-hover) !important;
 
-				// When there's a text color, everything inside should inherit.
-				[class*="wp-block"]:not(.spectra-text-color-hover) {
+				// The hover colour reaches the headings in the panel too — see
+				// the resting rule above; without it a heading keeps the theme
+				// colour when the item has a hover colour but no resting one.
+				// A child with a hover colour of its own keeps it.
+				[class*="wp-block"]:not(.spectra-has-text-color-hover):not(.spectra-text-color-hover):not(.wp-block-spectra-accordion-child-header) {
 					color: inherit;
 				}
 			}
 
-			// Variable based CSS - Background Color on Hover.
-			&.spectra-background-color-hover {
-				background: var(--spectra-background-color-hover) !important;
+			:where(.wp-block-spectra-accordion.spectra-has-background-color-hover) &,
+			&.spectra-has-background-color-hover {
+				background-color: var(--spectra-background-color-hover) !important;
 			}
 
-			// Variable based CSS - Background Gradient on Hover.
-			&.spectra-background-gradient-hover {
-				background: var(--spectra-background-gradient-hover) !important;
+			:where(.wp-block-spectra-accordion.spectra-has-background-gradient-hover) &,
+			&.spectra-has-background-gradient-hover {
+				background-image: var(--spectra-background-gradient-hover) !important;
 			}
 
-			// Updating the header innerblock when the item is hovered.
+			/*
+			 * The header's own hover rules that stood here were gated on
+			 * `.spectra-text-color-hover` and friends, classes its inline paint
+			 * used to add. The paint is gone, so they matched nothing; the header
+			 * now carries its own gated rules in its stylesheet. The icon still
+			 * paints its classes, so its rules stay.
+			 */
 			.wp-block-spectra-accordion-child-header,
 			button.wp-block-spectra-accordion-child-header {
-
-				// Variable based CSS - Text Color on Hover.
-				&.spectra-text-color-hover {
-					color: var(--spectra-text-color-hover) !important;
-
-					// When there's a text color, everything inside should inherit.
-					[class*="wp-block"] {
-						color: inherit;
-					}
-				}
-
-				// Variable based CSS - Background Color on Hover.
-				&.spectra-background-color-hover {
-					background: var(--spectra-background-color-hover) !important;
-				}
-
-				// Variable based CSS - Background Gradient on Hover.
-				&.spectra-background-gradient-hover {
-					background: var(--spectra-background-gradient-hover) !important;
-				}
 
 				// Updating the icon innerblock of the header when the item is hovered.
 				.wp-block-spectra-accordion-child-header-icon {

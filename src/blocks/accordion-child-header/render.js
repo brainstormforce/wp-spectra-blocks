@@ -15,6 +15,11 @@ import { useSelect } from '@wordpress/data';
  */
 import { spectraClassNames } from '@spectra-helpers';
 import { useSpectraStyles } from '@spectra-hooks';
+import {
+	colourVarStyles,
+	getResponsivePreviewCss,
+} from '@spectra-helpers/responsive-preview';
+import { HEADER_COLOUR_VARS_OWN } from '@spectra-helpers/nested-colour-carriers';
 
 /**
  * The Editor Block render.
@@ -32,32 +37,20 @@ const Render = ( props ) => {
 			// Contexts from the rool level accordion.
 			'spectra/accordion/flipForRTL': templateFlipForRTL,
 			'spectra/accordion/flipForRTLSecondary': templateFlipForRTLSecondary,
-			'spectra/accordion/textColorSecondary': inheritedTextColorSecondary,
-			'spectra/accordion/textColorHoverSecondary': inheritedTextColorHoverSecondary,
-			'spectra/accordion/backgroundColorSecondary': inheritedBackgroundColor,
-			'spectra/accordion/backgroundColorHoverSecondary': inheritedBackgroundColorHover,
-			'spectra/accordion/backgroundGradientSecondary': inheritedBackgroundGradient,
-			'spectra/accordion/backgroundGradientHoverSecondary': inheritedBackgroundGradientHover,
-			// Contexts from the parent item child in the accordion.
-			'spectra/accordion/item/textColorSecondary': inheritedItemTextColorSecondary,
-			'spectra/accordion/item/textColorHoverSecondary': inheritedItemTextColorHoverSecondary,
-			'spectra/accordion/item/backgroundColorSecondary': inheritedItemBackgroundColor,
-			'spectra/accordion/item/backgroundColorHoverSecondary': inheritedItemBackgroundColorHover,
-			'spectra/accordion/item/backgroundGradientSecondary': inheritedItemBackgroundGradient,
-			'spectra/accordion/item/backgroundGradientHoverSecondary': inheritedItemBackgroundGradientHover,
+			/*
+			 * The twelve `…Secondary` contexts this block used to read are no
+			 * longer taken. Reading them here only ever served the inline paint
+			 * that has been removed: the accordion and the item each emit their
+			 * own value under the `--spectra-header-*` names now, and it reaches
+			 * this header by inheritance with nothing to resolve.
+			 *
+			 * `block.json` still declares them in `usesContext`. Pruning that is
+			 * its own cleanup, tracked with the dead context keys in #1025.
+			 */
 		},
 		attributes,
 	} = props;
 
-	// When importing the color attributes, if there's a color set from the header, or the root block, use that if needed.
-	const {
-		textColor = inheritedItemTextColorSecondary || inheritedTextColorSecondary,
-		textColorHover = inheritedItemTextColorHoverSecondary || inheritedTextColorHoverSecondary,
-		backgroundColor = inheritedItemBackgroundColor || inheritedBackgroundColor,
-		backgroundColorHover = inheritedItemBackgroundColorHover || inheritedBackgroundColorHover,
-		backgroundGradient = inheritedItemBackgroundGradient || inheritedBackgroundGradient,
-		backgroundGradientHover = inheritedItemBackgroundGradientHover || inheritedBackgroundGradientHover,
-	} = attributes;
 
 	// Use useSelect hook for better performance instead of direct select() call
 	const { hasChildBlocks } = useSelect( ( select ) => {
@@ -67,15 +60,24 @@ const Render = ( props ) => {
 		};
 	}, [ clientId ] );
 
-	// Configuration for the useSpectraStyles hook - memoized to prevent recalculation
-	const config = useMemo( () => [
-		{ key: 'textColor', value: textColor },
-		{ key: 'textColorHover', value: textColorHover },
-		{ key: 'backgroundColor', value: backgroundColor },
-		{ key: 'backgroundColorHover', value: backgroundColorHover },
-		{ key: 'backgroundGradient', value: backgroundGradient },
-		{ key: 'backgroundGradientHover', value: backgroundGradientHover },
-	], [ textColor, textColorHover, backgroundColor, backgroundColorHover, backgroundGradient, backgroundGradientHover ] );
+	/*
+	 * The six colour entries that stood here are gone.
+	 *
+	 * They resolved this header's colour chain — own, then the item's
+	 * `…Secondary`, then the accordion's — and painted the winner inline. An
+	 * inline declaration outranks a stylesheet rule of any specificity, so the
+	 * base value would apply at every width and no band could ever show.
+	 *
+	 * Each level emits its own value under the `--spectra-header-*` names now
+	 * and the nearest one wins by inheritance, which is the same precedence.
+	 * `style.scss` resolves the chain, including the fallback to the plain
+	 * `--spectra-text-color` names.
+	 *
+	 * Only the three below were ever this block's own. The rest-state three
+	 * named attributes `block.json` never declared, so they always fell
+	 * straight through to context and there is nothing here to replace them.
+	 */
+	const config = useMemo( () => [], [] );
 
 	// Custom class names.
 	const customClassNames = [
@@ -85,9 +87,23 @@ const Render = ( props ) => {
 	// Generate styles and class names.
 	const { style, classNames } = useSpectraStyles( attributes, config, customClassNames );
 
+	// Per-device preview for the canvas — see `helpers/responsive-preview.js`.
+	const responsivePreviewCss = getResponsivePreviewCss( {
+		clientId,
+		attributes,
+		blockName: 'spectra/accordion-child-header',
+		producers: [ ( attrs ) => colourVarStyles( attrs, HEADER_COLOUR_VARS_OWN ) ],
+	} );
+
 	// Use the block props, with the added CSS variables and their related classes.
 	const blockProps = useBlockProps( {
-		style,
+		style: {
+			...style,
+			// Base. The bands above out-rank it with `!important`, and an
+			// ancestor's carrier is out-ranked by it, which is the precedence
+			// this chain has always had.
+			...colourVarStyles( attributes, HEADER_COLOUR_VARS_OWN ),
+		},
 		className: spectraClassNames( classNames ),
 	} );
 
@@ -112,6 +128,7 @@ const Render = ( props ) => {
 	// Note: On the front-end this element is a button. In the editor it needs to be a div so that the block appender can render inside it.
 	return (
 		<div { ...blockProps }>
+			{ responsivePreviewCss && <style>{ responsivePreviewCss }</style> }
 			<InnerBlocks
 				template={ headerTemplate }
 				orientation="horizontal"

@@ -54,18 +54,28 @@ $config = array(
 
 // Add progress-specific CSS variables for circular and bar styles.
 if ( 'circular' === $counter_style || 'bar' === $counter_style ) {
-	$config[] = array(
-		'key'        => 'progressColor',
-		'css_var'    => '--spectra-counter-progress-color',
-		'class_name' => 'spectra-counter-progress-color',
-		'value'      => $progress_color ? $progress_color : '#007cba',
-	);
-	$config[] = array(
-		'key'        => 'progressBackgroundColor',
-		'css_var'    => '--spectra-counter-progress-bg-color',
-		'class_name' => 'spectra-counter-progress-bg-color',
-		'value'      => $progress_background_color ? $progress_background_color : '#e0e0e0',
-	);
+	/*
+	 * `progressColor` and `progressBackgroundColor` stood here and were painted
+	 * inline. Both are per-device (responsive-controls) now, so
+	 * `ResponsiveAttributeCSS` emits each custom property per band on this block
+	 * instead — the same move, and for the same reason, as `barHeight` below.
+	 *
+	 * They had to leave the inline path on BOTH blocks at once. This block
+	 * publishes them as context to `counter-child-progress-bar`, which painted
+	 * them inline too; either inline declaration would have outranked every band
+	 * and pinned the base value at all widths.
+	 *
+	 * The classes go with them and are not missed —
+	 * `spectra-counter-progress-color` and `spectra-counter-progress-bg-color`
+	 * appear in no selector.
+	 *
+	 * Both defaults survive as `var()` fallbacks that already match what this
+	 * branch applied: `#007cba` / `#e0e0e0` on the circular `stroke` rules in
+	 * this block's `style.scss`, and `#4a90e2` / `#e6e6e6` on the bar rules in
+	 * the child's. The circular SVG also carries `stroke` PRESENTATION
+	 * attributes from the child's `view.php`; those sit below every CSS rule in
+	 * the cascade, so the bands still win over them.
+	 */
 
 	if ( 'circular' === $counter_style ) {
 		$config[] = array(

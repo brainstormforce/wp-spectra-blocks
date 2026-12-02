@@ -55,21 +55,37 @@
 		&:hover,
 		&:focus-within {
 
-			// Variable based CSS - Text Color on Hover.
-			&.spectra-text-color-hover {
+			/*
+			 * Ungated. This rule used to sit behind `.spectra-text-color-hover`,
+			 * a class that came from the inline paint the per-device
+			 * registration replaces — with the paint gone the class never
+			 * appears, so a gated rule would never fire.
+			 *
+			 * The variable is resolved on THIS element, so it picks up the
+			 * item's own value if it has one and the list's, inherited, if it
+			 * does not. That is the precedence the PHP chain had.
+			 *
+			 * With no hover colour anywhere the declaration is invalid at
+			 * computed-value time and falls back to `unset`, which for `color`
+			 * is inherit — and this item declares no resting colour of its own,
+			 * taking the list's, so an unset hover value still means "do not
+			 * change".
+			 *
+			 * The two descendant rules that forced children to inherit are
+			 * dropped. Their exception was expressed through the very class the
+			 * gate used, so it cannot survive ungating, and the blanket
+			 * `p, span, div, a` form would have recoloured links on hover even
+			 * where no hover colour was set. Descendants without a colour of
+			 * their own still inherit; `list-child-icon` is unaffected either
+			 * way, because it has its own explicit rules for both cases.
+			 */
+			// Gated on the author of the value: `.spectra-has-*` is placed by the
+			// responsive-controls extension on the block that set it (this block or
+			// its parent). Ungated, an unset carrier computes to `unset` and the
+			// `!important` would wipe whatever was there.
+			:where(.wp-block-spectra-list.spectra-has-text-color-hover) &,
+			&.spectra-has-text-color-hover {
 				color: var(--spectra-text-color-hover) !important;
-				// When there's a hover color, all child blocks should inherit it (except those with their own colors)
-				[class*="wp-block"]:not(.spectra-text-color):not(.spectra-text-color-hover) {
-					color: inherit;
-				}
-
-				// Ensure all text elements inherit the hover color
-				p,
-				span,
-				div,
-				a {
-					color: inherit;
-				}
 			}
 
 			// Variable based CSS - Background Color on Hover.
