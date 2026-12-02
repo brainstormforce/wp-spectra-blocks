@@ -2251,6 +2251,11 @@ parameters:
 			path: includes/Extensions/ResponsiveControls/class-responsive-attribute-css.php
 
 		-
+			message: "#^Static method SpectraBlocks\\\\Extensions\\\\ResponsiveControls\\\\ResponsiveAttributeCSS\\:\\:format_border_hover_colour\\(\\) is unused\\.$#"
+			count: 1
+			path: includes/Extensions/ResponsiveControls/class-responsive-attribute-css.php
+
+		-
 			message: "#^Static method SpectraBlocks\\\\Extensions\\\\ResponsiveControls\\\\ResponsiveAttributeCSS\\:\\:format_colour\\(\\) is unused\\.$#"
 			count: 1
 			path: includes/Extensions/ResponsiveControls/class-responsive-attribute-css.php

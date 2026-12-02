@@ -10,43 +10,39 @@
 use SpectraBlocks\Helpers\BlockAttributes;
 
 // Set the attributes with fallback if required - either from the parent item, or the parent accordion block.
-$allowed_header_elements   = array( 'button', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p' );
-$raw_header_element        = $attributes['headerElement'] ?? 'button';
-$header_element            = in_array( $raw_header_element, $allowed_header_elements, true ) ? $raw_header_element : 'button';
-$text_color                = $attributes['textColor'] ?? $block->context['spectra/accordion/item/textColorSecondary'] ?? $block->context['spectra/accordion/textColorSecondary'] ?? '';
-$text_color_hover          = $attributes['textColorHover'] ?? $block->context['spectra/accordion/item/textColorHoverSecondary'] ?? $block->context['spectra/accordion/textColorHoverSecondary'] ?? '';
-$background_color          = $attributes['backgroundColor'] ?? $block->context['spectra/accordion/item/backgroundColorSecondary'] ?? $block->context['spectra/accordion/backgroundColorSecondary'] ?? '';
-$background_color_hover    = $attributes['backgroundColorHover'] ?? $block->context['spectra/accordion/item/backgroundColorHoverSecondary'] ?? $block->context['spectra/accordion/backgroundColorHoverSecondary'] ?? '';
-$background_gradient       = $attributes['backgroundGradient'] ?? $block->context['spectra/accordion/item/backgroundGradientSecondary'] ?? $block->context['spectra/accordion/backgroundGradientSecondary'] ?? '';
-$background_gradient_hover = $attributes['backgroundGradientHover'] ?? $block->context['spectra/accordion/item/backgroundGradientHoverSecondary'] ?? $block->context['spectra/accordion/backgroundGradientHoverSecondary'] ?? '';
+$allowed_header_elements = array( 'button', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p' );
+$raw_header_element      = $attributes['headerElement'] ?? 'button';
+$header_element          = in_array( $raw_header_element, $allowed_header_elements, true ) ? $raw_header_element : 'button';
+
+/*
+ * The six colour resolutions that stood here are gone, along with the `$config`
+ * entries that painted them.
+ *
+ * Each of the three levels — this header, the item it sits in, the accordion
+ * above that — now emits its own value on its OWN element as a
+ * `--spectra-header-*` custom property, and the nearest one wins by
+ * inheritance. That is the same precedence this chain expressed, and unlike an
+ * inline paint it survives being per-device: an inline declaration outranks a
+ * stylesheet rule of any specificity, so the base value used to apply at every
+ * width.
+ *
+ * `style.scss` resolves the chain now, including the fallback to the plain
+ * `--spectra-text-color` names that kept a header with no Secondary anywhere
+ * taking the item's colour.
+ *
+ * The classes went with the inline paint. The rules that were gated on them are
+ * ungated for exactly that reason — see the note in `style.scss`.
+ *
+ * Only three of the six were ever this block's own: `textColorHover`,
+ * `backgroundColorHover` and `backgroundGradientHover`. The rest-state reads
+ * named attributes `block.json` never declared, so they always fell straight
+ * through to context.
+ *
+ * @since 1.0.17
+ */
 
 // Style and class configurations.
-$config = array(
-	array(
-		'key'   => 'textColor',
-		'value' => $text_color,
-	),
-	array(
-		'key'   => 'textColorHover',
-		'value' => $text_color_hover,
-	),
-	array(
-		'key'   => 'backgroundColor',
-		'value' => $background_color,
-	),
-	array(
-		'key'   => 'backgroundColorHover',
-		'value' => $background_color_hover,
-	),
-	array(
-		'key'   => 'backgroundGradient',
-		'value' => $background_gradient,
-	),
-	array(
-		'key'   => 'backgroundGradientHover',
-		'value' => $background_gradient_hover,
-	),
-);
+$config = array();
 
 // Get the block wrapper attributes, and extend the styles and classes.
 $wrapper_attributes = BlockAttributes::get_wrapper_attributes( $attributes, $config );

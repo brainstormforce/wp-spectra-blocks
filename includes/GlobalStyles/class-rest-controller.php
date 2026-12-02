@@ -1117,7 +1117,7 @@ class RestController {
 	 * option `spectra_blocks_pro_gs_user_css`.
 	 *
 	 * Accepts a schema-v1 payload `{ v, classes?, keyframes?, wrapperStyles?,
-	 * rootStyles?, remBase?, scopeVars?, presetLock?, imports?, mediaQuery? }` carrying the
+	 * rootStyles?, remBase?, scopeVars?, presetLock?, imports?, mediaQuery?, containerQuery? }` carrying the
 	 * header/footer + global/common CSS. `classes`/`keyframes` are sanitized (same
 	 * as `/global-styles/bulk`) and merged per entry (latest import wins on a name
 	 * collision); the non-class buckets are import-owned and replaced wholesale.
@@ -1164,8 +1164,8 @@ class RestController {
 		// - classes / keyframes: merged per entry (sanitized the same way as the
 		// global-styles/bulk path); on a name collision the latest write wins.
 		// - rootStyles / wrapperStyles / rootRules / atRules / scopeVars /
-		// presetLock / mediaQuery: merged per entry (null entry deletes; null
-		// bucket deletes the bucket).
+		// presetLock / mediaQuery / containerQuery: merged per entry (null entry
+		// deletes; null bucket deletes the bucket).
 		// - imports: union + dedup.
 		// This is the SSOT never-clobber rule — import, website-build and the
 		// editor all POST here and inherit it (the editor's client-side
@@ -1216,8 +1216,10 @@ class RestController {
 	 * never-clobber contract shared by /sitewide and /save (option AND postmeta):
 	 *  - classes / keyframes: sanitized (same as /bulk) and merged per entry.
 	 *  - rootStyles / wrapperStyles / rootRules / scopeVars / presetLock /
-	 *    mediaQuery: merged per entry (null entry deletes; null whole bucket
-	 *    deletes it).
+	 *    mediaQuery / containerQuery: merged per entry (null entry deletes; null
+	 *    whole bucket deletes it).
+	 *  - containerQuery: a key {@see Sanitizer::is_container_prelude()} refuses is not
+	 *    stored and is reported in `$dropped_at_rules` as `@container <key>`.
 	 *  - atRules: merged per entry through the Sanitizer; a key outside
 	 *    {@see AT_RULE_KEY_PATTERN}, or left without the descriptors that make the
 	 *    at-rule valid, is reported in `$dropped_at_rules`.
@@ -1232,7 +1234,7 @@ class RestController {
 	 *
 	 * @param array<string, mixed> $user_css           Existing payload (the merge base).
 	 * @param array<string, mixed> $payload            Incoming schema-v1 payload.
-	 * @param string[]             $dropped_at_rules   Out: rejected `atRules` keys.
+	 * @param string[]             $dropped_at_rules   Out: rejected `atRules` keys, and `containerQuery` keys as `@container <key>`.
 	 * @param string[]             $dropped_root_rules Out: rejected `rootRules` keys.
 	 * @return array<string, mixed> Merged payload.
 	 */
@@ -1288,7 +1290,7 @@ class RestController {
 		// entry — never-clobber, so a multi-page build / batch accumulates instead
 		// of last-write-wins. A null entry deletes that key; a null whole bucket
 		// deletes the bucket.
-		foreach ( array( 'rootStyles', 'wrapperStyles', 'rootRules', 'atRules', 'scopeVars', 'presetLock', 'mediaQuery' ) as $bucket ) {
+		foreach ( array( 'rootStyles', 'wrapperStyles', 'rootRules', 'atRules', 'scopeVars', 'presetLock', 'mediaQuery', 'containerQuery' ) as $bucket ) {
 			if ( ! array_key_exists( $bucket, $payload ) ) {
 				continue;
 			}
@@ -1320,6 +1322,10 @@ class RestController {
 					$dropped_root_rules[] = (string) $key;
 					continue;
 				}
+				if ( 'containerQuery' === $bucket && ! Sanitizer::is_container_prelude( (string) $key ) ) {
+					$dropped_at_rules[] = '@container ' . (string) $key;
+					continue;
+				}
 				// Kebab-normalize CSS property keys per bucket shape so the store
 				// stays canonically kebab (SSOT) for every writer. scopeVars /
 				// presetLock hold `--`-led custom props only and are left as-is.
@@ -1337,19 +1343,19 @@ class RestController {
 						$dropped_at_rules[] = (string) $key;
 						continue;
 					}
-				} elseif ( 'mediaQuery' === $bucket && is_array( $value ) ) {
+				} elseif ( ( 'mediaQuery' === $bucket || 'containerQuery' === $bucket ) && is_array( $value ) ) {
 					// {query:{classes,wrapperStyles,rootRules}}: normalize nested decls.
 					$value = self::normalize_media_query_decls( $value, $dropped_root_rules );
 				}
 				$user_css[ $bucket ][ $key ] = $value;
 			}
 			// Every key rejected → no bucket.
-			if ( in_array( $bucket, array( 'atRules', 'rootRules' ), true ) && array() === $user_css[ $bucket ] ) {
+			if ( in_array( $bucket, array( 'atRules', 'rootRules', 'containerQuery' ), true ) && array() === $user_css[ $bucket ] ) {
 				unset( $user_css[ $bucket ] );
 			}
 		}
 
-		// The same selector rejected in several `mediaQuery` entries reports once.
+		// The same selector rejected in several `mediaQuery` / `containerQuery` entries reports once.
 		$dropped_root_rules = array_values( array_unique( $dropped_root_rules ) );
 
 		// `imports` is a flat list (font stylesheet URLs) — union + dedup.
@@ -1402,7 +1408,7 @@ class RestController {
 			}
 			// replace=true RESETS the import-owned non-class buckets (presetLock /
 			// rootStyles / wrapperStyles / rootRules / atRules / scopeVars /
-			// mediaQuery) so a fresh replace_site whole-site build cannot inherit a
+			// mediaQuery / containerQuery) so a fresh replace_site whole-site build cannot inherit a
 			// PRIOR build's body-level palette / token overrides — the cross-build
 			// "stale presetLock" leak where a previous build's
 			// `body { --wp--preset--color--*: … }` survived the per-entry merge (an

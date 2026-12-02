@@ -34,6 +34,7 @@ import {
 	resetWroteTheDefault,
 } from './utils/helpers';
 import { withBackwardCompatibility } from './utils/backward-compatibility';
+import './authored-markers';
 import {
 	DESKTOP,
 	BREAKPOINT_TYPE_MAP,

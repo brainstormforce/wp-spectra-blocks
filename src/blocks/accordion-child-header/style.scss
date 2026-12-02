@@ -1,6 +1,42 @@
 // This block will be a div in the editor, but a button on the front-end for accessibility purposes.
 // Static styles - specificity (0,1,0) and higher.
 .wp-block-spectra-accordion-child-header:where(div, button) {
+
+	/*
+	 * THE HEADER'S COLOUR CHAIN, RESOLVED ONCE.
+	 *
+	 * Three blocks can supply this header's colours — the header itself, the
+	 * item it sits in, and the accordion above that. `controller.php` used to
+	 * resolve that chain in PHP and paint the winner inline. Inline outranks a
+	 * stylesheet rule of any specificity, so nothing in the chain could be
+	 * per-device while that held.
+	 *
+	 * Each level now emits its own value on its OWN element, under the
+	 * `--spectra-header-*` names, and the nearest one wins by inheritance. That
+	 * reproduces the old precedence exactly — header over item over accordion —
+	 * and does it per band, with no rule of one level having to out-specify
+	 * another.
+	 *
+	 * The carrier exists because the item and the header take DIFFERENT colours
+	 * from the same names: the item wears `--spectra-text-color` itself, and the
+	 * header sits inside it, so a header reading that name would inherit the
+	 * item's colour rather than the `…Secondary` one meant for it. Falling back
+	 * to the plain name last preserves exactly that, though: with no Secondary
+	 * set anywhere, the header still takes the item's colour, which is what it
+	 * did before.
+	 *
+	 * The hover chain ends at the rest value rather than at nothing. An unset
+	 * hover colour has to mean "do not change on hover"; ending the chain any
+	 * earlier would make `color` resolve to `unset` on hover and visibly drop
+	 * the rest colour whenever no hover colour was configured.
+	 */
+	--spectra-header-colour: var(--spectra-header-text-color, var(--spectra-text-color));
+	--spectra-header-background: var(--spectra-header-background-color, var(--spectra-background-color));
+	--spectra-header-gradient: var(--spectra-header-background-gradient, var(--spectra-background-gradient));
+	--spectra-header-colour-on-hover: var(--spectra-header-text-color-hover, var(--spectra-text-color-hover, var(--spectra-header-colour)));
+	--spectra-header-background-on-hover: var(--spectra-header-background-color-hover, var(--spectra-background-color-hover, var(--spectra-header-background)));
+	--spectra-header-gradient-on-hover: var(--spectra-header-background-gradient-hover, var(--spectra-background-gradient-hover, var(--spectra-header-gradient)));
+
 	cursor: pointer;
 	box-sizing: border-box;
 	width: 100%;
@@ -44,55 +80,133 @@
 	// Dynamic styles - specificity (0,2,0) and higher.
 	&[class*="wp-block"] {
 
-		// Variable based CSS - Text Color.
-		&.spectra-text-color {
-			color: var(--spectra-text-color);
+		/*
+		 * Ungated, where these three used to sit behind `.spectra-text-color`
+		 * and friends. Those classes came from the inline paint, and the inline
+		 * paint is what had to go — with it gone the classes never appear, so a
+		 * gated rule would never apply.
+		 *
+		 * Nothing is lost by dropping them. Each variable resolves to the same
+		 * value the class used to guard, and when no level sets one the
+		 * declaration is invalid at computed-value time and falls back to
+		 * `unset` — which for `color` is inherit and for the other two is the
+		 * initial value, matching the `color: inherit` and
+		 * `background-color: transparent` the static block above already sets.
+		 *
+		 * `background-image` rather than the `background` shorthand: the
+		 * shorthand also resets `background-color`, which the rule above it
+		 * sets. As an image layer the gradient still covers the colour, so the
+		 * result is the same wherever both are set.
+		 */
+		color: var(--spectra-header-colour);
+		background-color: var(--spectra-header-background);
+		background-image: var(--spectra-header-gradient);
+
+		/*
+		 * The resting colour again, gated on a Header Text colour authored on
+		 * the accordion or the item, and two classes stronger.
+		 *
+		 * Astra's editor stylesheet makes every block under a `.has-text-color`
+		 * ancestor inherit — `.has-text-color .block-editor-block-list__block:not(…)
+		 * { color: inherit }`, (0,3,0), loaded after this file. In the canvas the
+		 * accordion wrapper carries core's `has-text-color` for its own Text
+		 * colour, so that rule out-ranked the (0,2,0) line above and the header
+		 * showed the accordion's Text colour instead of its Header Text. A
+		 * (0,3,0) rule still loses on source order; this one is (0,4,0).
+		 *
+		 * The declaration is the line above's, so where both match nothing
+		 * changes except the rules this one now out-ranks. The header's own
+		 * colour still wins: core paints a palette pick `!important` and a
+		 * custom pick inline. On hover the gated `!important` rules below take
+		 * over whenever a hover value is authored, and without one the ungated
+		 * rules resolve to this same resting value.
+		 */
+		.wp-block-spectra-accordion.spectra-has-text-color-secondary &,
+		.wp-block-spectra-accordion-child-item.spectra-has-text-color-secondary & {
+			color: var(--spectra-header-colour);
 		}
 
-		// Variable based CSS - Background Color.
-		&.spectra-background-color {
-			background-color: var(--spectra-background-color);
-		}
-
-		// Variable based CSS - Background Gradient.
-		&.spectra-background-gradient {
-			background: var(--spectra-background-gradient);
-		}
-
-		// The focus and active (expanded) styling for this button.
+		// The focus and active (expanded) styling for this button — and the
+		// item's. Hovering anywhere in the item, focusing anything inside it
+		// or expanding it recolours the header, as the item's stylesheet did
+		// when it still owned the header's hover rules. `:where()` keeps the
+		// item part at zero specificity, so these score the same as the
+		// header's own states and the gated rules below cover both alike.
 		&:hover,
 		&:focus,
 		&:focus-visible,
-		&.is-active {
-			// Variable based CSS - Text Color on Focus.
-			&.spectra-text-color-hover {
-				color: var(--spectra-text-color-hover);
+		&.is-active,
+		:where(.wp-block-spectra-accordion-child-item:is(:hover, :focus-within, .is-active)) & {
+			// Ungated for the same reason as the rest-state rules above. Each
+			// chain ends at the rest value, so an unset hover colour leaves the
+			// rest colour standing instead of clearing it.
+			color: var(--spectra-header-colour-on-hover);
+			background-color: var(--spectra-header-background-on-hover);
+			background-image: var(--spectra-header-gradient-on-hover);
+
+			/*
+			 * THE SAME THREE AGAIN, `!important`, GATED ON THE AUTHOR.
+			 *
+			 * A header whose REST colour is a core palette pick carries core's
+			 * `.has-<slug>-color { color: … !important }` (and the background
+			 * and gradient equivalents). The ungated rules above can never
+			 * out-rank that, whatever their specificity, so such a header never
+			 * changed on hover.
+			 *
+			 * The item's stylesheet used to supply this `!important`, in a rule
+			 * for the hovered item's header gated on `.spectra-text-color-hover`
+			 * — a class that came from the inline paint this block no longer
+			 * does. When the paint went the class went with it, that rule
+			 * stopped matching, and the `!important` was lost. This is it,
+			 * restored where the chain is resolved.
+			 *
+			 * Gated for the same reason the item's own rules are: with no hover
+			 * value anywhere the chain ends at the rest value, and a palette
+			 * pick is not IN the chain — the declaration would compute to
+			 * `unset` and the `!important` would wipe the palette colour the
+			 * moment the header was hovered. `spectra-has-*` is placed by the
+			 * responsive-controls extension on whichever block authored the
+			 * value, so a value from the header, the item or the accordion each
+			 * opens the gate, and nothing else does.
+			 */
+			:where(.wp-block-spectra-accordion.spectra-has-text-color-hover,
+		.wp-block-spectra-accordion.spectra-has-text-color-hover-secondary,
+		.wp-block-spectra-accordion-child-item.spectra-has-text-color-hover,
+		.wp-block-spectra-accordion-child-item.spectra-has-text-color-hover-secondary) &,
+			&.spectra-has-text-color-hover {
+				color: var(--spectra-header-colour-on-hover) !important;
 			}
 
-			// Variable based CSS - Background Color on Focus.
-			&.spectra-background-color-hover {
-				background: var(--spectra-background-color-hover);
+			:where(.wp-block-spectra-accordion.spectra-has-background-color-hover,
+		.wp-block-spectra-accordion.spectra-has-background-color-hover-secondary,
+		.wp-block-spectra-accordion-child-item.spectra-has-background-color-hover,
+		.wp-block-spectra-accordion-child-item.spectra-has-background-color-hover-secondary) &,
+			&.spectra-has-background-color-hover {
+				background-color: var(--spectra-header-background-on-hover) !important;
 			}
 
-			// Variable based CSS - Background Gradient on Focus.
-			&.spectra-background-gradient-hover {
-				background: var(--spectra-background-gradient-hover);
+			:where(.wp-block-spectra-accordion.spectra-has-background-gradient-hover,
+		.wp-block-spectra-accordion.spectra-has-background-gradient-hover-secondary,
+		.wp-block-spectra-accordion-child-item.spectra-has-background-gradient-hover,
+		.wp-block-spectra-accordion-child-item.spectra-has-background-gradient-hover-secondary) &,
+			&.spectra-has-background-gradient-hover {
+				background-image: var(--spectra-header-gradient-on-hover) !important;
 			}
 
 			// Updating the icon innerblock of the header when the item is hovered.
 			.wp-block-spectra-icon.inside-accordion-header {
 
-				// Variable based CSS - Text Color on Hover.
+				// The icon follows the header. Still gated, because these
+				// classes come from the ICON block's own inline paint, which is
+				// untouched — the icon owns these values, the header does not.
 				&.spectra-text-color-hover {
 					color: var(--spectra-text-color-hover);
 				}
 
-				// Variable based CSS - Background Color on Hover.
 				&.spectra-background-color-hover {
 					background: var(--spectra-background-color-hover);
 				}
 
-				// Variable based CSS - Background Gradient.
 				&.spectra-background-gradient-hover {
 					background: var(--spectra-background-gradient-hover);
 				}

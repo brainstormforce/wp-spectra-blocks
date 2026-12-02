@@ -162,6 +162,61 @@ class GenCssRendererTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A `containerQuery` entry renders like a `mediaQuery` one, wrapped in
+	 * `@container {prelude}`, after every `@media` block, in each scope.
+	 *
+	 * @return void
+	 */
+	public function test_container_query_wraps_its_rules_after_every_media_block() {
+		$payload                   = $this->payload();
+		$payload['containerQuery'] = array(
+			'(min-width: 32rem)'   => array(
+				'classes'       => array(
+					'card--row'   => array( 'default' => array( 'flex-direction' => 'row' ) ),
+					'card__media' => array( ':is(.card--row .card__media)' => array( 'aspect-ratio' => '1 / 1' ) ),
+				),
+				'wrapperStyles' => array( '.card--row .card__body' => array( 'min-width' => '0' ) ),
+			),
+			'sidebar (width > 20rem)' => array( 'classes' => array( 'tile' => array( 'default' => array( 'gap' => '1rem' ) ) ) ),
+		);
+
+		$frontend = GenCssRenderer::render( $payload, 234, false );
+		$this->assertMatchesRegularExpression(
+			'/@container \(min-width: 32rem\) \{\s*\[class\]\.card--row\.card--row \{ flex-direction: row; \}\s*\[class\]\.card__media\.card__media:is\(\.card--row \.card__media\) \{ aspect-ratio: 1 \/ 1; \}\s*body \.card--row \.card__body \{ min-width: 0; \}\s*\}/',
+			$frontend
+		);
+		$this->assertStringContainsString( '@container sidebar (width > 20rem) {', $frontend );
+		$this->assertGreaterThan( strrpos( $frontend, '@media ' ), strpos( $frontend, '@container ' ), 'every @container block follows every @media block' );
+		$this->assertLessThan( strpos( $frontend, '@container sidebar' ), strpos( $frontend, '@container (min-width: 32rem)' ), 'in the payload order' );
+
+		$editor = GenCssRenderer::render( $payload, 234, true );
+		$this->assertStringContainsString( '.editor-styles-wrapper .card--row.card--row { flex-direction: row; }', $editor );
+		$this->assertStringContainsString( '.editor-styles-wrapper .card--row .card__body { min-width: 0; }', $editor );
+
+		// A payload without the bucket renders exactly as before.
+		$this->assertSame( GenCssRenderer::render( $this->payload(), 234, false ), GenCssRenderer::render( $this->payload() + array( 'containerQuery' => array() ), 234, false ) );
+	}
+
+	/**
+	 * A payload that has not been through the store (the editor's /render preview)
+	 * prints no `@container` prelude that would leave its block: an open bracket
+	 * would swallow every block after it.
+	 *
+	 * @return void
+	 */
+	public function test_container_query_skips_a_prelude_that_would_leave_its_block() {
+		$payload                   = $this->payload();
+		$payload['containerQuery'] = array(
+			'(min-width: 48rem'  => array( 'wrapperStyles' => array( '.a' => array( 'color' => 'red' ) ) ),
+			'(min-width: 32rem)' => array( 'wrapperStyles' => array( '.card--row .card__body' => array( 'min-width' => '0' ) ) ),
+		);
+
+		$css = GenCssRenderer::render( $payload, 234, true );
+		$this->assertStringNotContainsString( '48rem', $css );
+		$this->assertStringContainsString( "@container (min-width: 32rem) {\n.editor-styles-wrapper .card--row .card__body { min-width: 0; }", $css );
+	}
+
+	/**
 	 * Payload carrying the two document-level buckets: `rootRules` (a selector
 	 * headed by `html`/`body`/`:root`, printed with no prefix) and `atRules`
 	 * (`@view-transition` / `@property --name`), at the base and inside a

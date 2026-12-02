@@ -160,6 +160,9 @@ if ( 'none' !== $pagination_type && 'carousel' !== $layout_type ) {
 }
 
 ?>
+<?php if ( ! empty( $carousel_preinit_css ) ) : ?>
+	<style><?php echo $carousel_preinit_css; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSS built from numeric vars and core media queries, neutralised by sanitize_inline_css(). ?></style>
+<?php endif; ?>
 <div
 	<?php echo spectra_blocks_esc_attributes( $wrapper_attributes ); ?>
 	<?php echo spectra_blocks_esc_attributes( wp_interactivity_data_wp_context( $post_context, 'spectra/post' ) ); ?>

@@ -1,0 +1,152 @@
+// Converted-page rules for the Post block ZIP AI's converter builds from a marked list of
+// cards (block-converter `native/post/`), imported by common.scss. One block's converted-page
+// rules per partial; the note in common.scss says why they live with the block.
+// The converter puts the list's own classes on the Post Template, which prints them on the
+// block's `<ul>`, so the page's CSS lays the posts out as it laid out the sample cards, and each
+// card's classes draw each post. It adds `spectra-no-frame` to the Post block. Hand-built Post
+// blocks never carry it, so nothing here reaches them.
+// Spectra Pro's Loop Builder, which the converter builds from a marked widget holding the same
+// cards (block-converter `native/loop-builder/`), prints its posts the same way: the list's
+// classes on its Template's `<ul>`, one `<li>` per post, the same core post blocks, and
+// `spectra-no-frame` on the Loop Builder. The card rules below name both blocks.
+
+// The list's grid, capped at the block's Columns. A list on the design library's fluid grid
+// (`spectra-post-fluid-grid`: its class fits as many columns of at least `--grid-min` as the
+// width holds, up to `--grid-cols`) keeps that grid, with the block's Columns as the cap, so the
+// owner's Columns setting changes the posts as it changes any Post block's. `auto-fill`, where
+// the library's own rule says `auto-fit`: a site with fewer posts than columns (a fresh site
+// shows one, "Hello world!") keeps each post a column wide instead of stretching it across the
+// row. Phones need no column count of their own: the minimum width brings the grid down to one
+// column. At (0,5,1), above the list's own class rule, which sets the same property. The Post
+// Template is the `<ul>` on the site and the grid's wrapper in the editor (see below).
+body .wp-block-spectra-post.spectra-no-frame.spectra-post-fluid-grid .wp-block-spectra-post-template {
+	grid-template-columns: repeat(auto-fill, minmax(max(min(100%, var(--grid-min, 16rem)), 100% / (var(--spectra-post-columns, 3) + 1) + 1px), 1fr));
+}
+
+// A Loop Builder on the same grid fills its columns the same way: a filter, or its last page,
+// often shows fewer posts than the row has columns, and each keeps a column's width. Its list's
+// classes lay its posts out (Pro's Columns setting cannot express the library's breakpoints), so
+// the cap is the list's own `--grid-cols`, and only where the list's grid fits as many columns as
+// it can (`auto-fit`) does the fill change. A plain `.grid` does so at every width. A four-column
+// grid of cards (`.grid--4`) steps down on its own (one column on a phone, two from 760px) and
+// fits columns only in a container of 64.5rem or wider, so the fill changes there alone and its
+// steps stay. At (0,5,1), above the list's class rules ((0,3,0) to (0,4,0)).
+body .wp-block-spectra-pro-loop-builder.spectra-no-frame.spectra-post-fluid-grid .wp-block-spectra-pro-loop-builder-child-template:not(.grid--4) {
+	grid-template-columns: repeat(auto-fill, minmax(max(min(100%, var(--grid-min, 16rem)), 100% / (var(--grid-cols, 3) + 1) + 1px), 1fr));
+}
+
+@container (min-width: 64.5rem) {
+
+	body .wp-block-spectra-pro-loop-builder.spectra-no-frame.spectra-post-fluid-grid .wp-block-spectra-pro-loop-builder-child-template.grid--4 {
+		grid-template-columns: repeat(auto-fill, minmax(calc(100% / (var(--grid-cols, 4) + 1) + 1px), 1fr));
+	}
+}
+
+// Each post sits in an item of its own (Post: `li.spectra-post-item`; Loop Builder: its
+// Template's own `<li>`), which the list's grid lays out where the sample's card was. The card
+// fills its item, so the cards in a row stand as tall as each other, as the sample cards did.
+body .wp-block-spectra-post.spectra-no-frame .spectra-post-item,
+body .wp-block-spectra-pro-loop-builder.spectra-no-frame .wp-block-spectra-pro-loop-builder-child-template > li {
+	display: grid;
+}
+
+// The category and the title link to the post; the sample card printed them as words. They
+// keep the colour and the look the card's classes give them, not the theme's link style (its
+// hover sits at (0,1,0), `:root :where(a…:hover)`). A part the owner gives a Link colour wears
+// core's `wp-elements-<n>` class, and its colour (`.wp-elements-<n> a…`, (0,1,1)) shows: the
+// colour reset steps aside there.
+body :is(.wp-block-spectra-post, .wp-block-spectra-pro-loop-builder).spectra-no-frame :is(.wp-block-post-terms, .wp-block-post-title):not([class*="wp-elements-"]) a {
+	color: inherit;
+}
+
+body :is(.wp-block-spectra-post, .wp-block-spectra-pro-loop-builder).spectra-no-frame :is(.wp-block-post-terms, .wp-block-post-title) a {
+	text-decoration: none;
+}
+
+// The read-more words link to the post too, and there the link is the part itself (core's Read
+// More block wears the card's classes), so it takes no underline the sample's words did not
+// have. Astra underlines every link in a single page's content (`.ast-single-post .entry-content
+// a` on the site, `.editor-styles-wrapper .is-root-container a` in the editor, both (0,2,1)),
+// above core's own reset (`.wp-block-read-more`, (0,1,0)). At (0,2,2): a class of the card's
+// that sets an underline (the page's class rules sit at (0,3,0)) still shows.
+body :where(.wp-block-spectra-post, .wp-block-spectra-pro-loop-builder).spectra-no-frame a.wp-block-read-more {
+	text-decoration: none;
+}
+
+// WordPress prints a paragraph the sample did not have: the excerpt's words sit in a `<p>`
+// inside the block (the card's classes are on the block's wrapper), and a title written as
+// a paragraph prints as one. A theme's paragraph margin reaches both (Astra: `.entry-content
+// p`, (0,1,1), 1.6em), opening a gap under every excerpt the source never drew. At (0,2,2):
+// a class of the card's that spaces its title (the page's class rules sit at (0,3,0)) still does.
+body :where(.wp-block-spectra-post, .wp-block-spectra-pro-loop-builder).spectra-no-frame :is(.wp-block-post-excerpt__excerpt, p.wp-block-post-title) {
+	margin-block: 0;
+}
+
+// Each post's item wears WordPress's post classes (`get_post_class()`: `hentry`, `post-<id>`, …),
+// and a theme spaces a post by them (Astra: `.hentry { margin: 0 0 1.5em }`, (0,1,0)): 24px under
+// every item of a converted list, which the list's own gap already spaces. At (0,2,2): a list
+// class that spaces its items (the page's class rules sit at (0,3,0)) still does.
+body :where(.wp-block-spectra-post, .wp-block-spectra-pro-loop-builder).spectra-no-frame :is(.spectra-post-item, .wp-block-spectra-pro-loop-builder-child-template > li) {
+	margin-block: 0;
+}
+
+// A post with no featured image (WordPress's "Hello world!") prints no picture, so the box the
+// card holds it in (`spectra-post-media`, which the converter adds to that box alone) steps out
+// instead of standing empty. In a card laid out in columns with the picture first (a picture
+// beside the words), what follows the box takes the whole row. (A picture laid out after the
+// words keeps its empty column: reaching back to the words would take a `:has()` inside a
+// `:has()`, which CSS does not allow, and one invalid selector drops a whole rule.)
+body :is(.wp-block-spectra-post, .wp-block-spectra-pro-loop-builder).spectra-no-frame .spectra-post-media:not(:has(img)) {
+	display: none;
+}
+
+body :is(.wp-block-spectra-post, .wp-block-spectra-pro-loop-builder).spectra-no-frame .spectra-post-media:not(:has(img)) + * {
+	grid-column: 1 / -1;
+}
+
+// Spectra Pro dims every page number of a Loop Builder but the current one (`opacity: .65`,
+// at (0,1,1)). The sample's page buttons were not dimmed: the pagination's classes draw them,
+// and its own `aria-current` style marks the page shown. At (0,1,2): the Loop Builder rides
+// `:where()`, so a class of the sample's own that sets an opacity (at (0,2,0) or above) wins.
+body :where(.wp-block-spectra-pro-loop-builder.spectra-no-frame) a.wp-block-spectra-pro-loop-builder-child-pagination-page-numbers-button {
+	opacity: 1;
+}
+
+// Pro prints Previous, Next and each page number as a core button link (`wp-block-button__link`),
+// which the theme paints as one of its buttons: Astra's `.wp-block-button .wp-block-button__link`,
+// (0,2,0), sets its fill, ink, border, type and padding, above the baseline's own reset of them
+// ((0,1,1)). The sample's page buttons were plain links its classes drew (the library's `.tag`
+// sets no fill at rest), so a fill left over from the theme sat behind the classes' ink. The
+// theme's button look steps aside, as the baseline means it to. At (0,2,1): above Astra, below
+// the page's class rules ((0,3,0)), so the classes' own border, type, hover and current-page look
+// show.
+body :where(.wp-block-spectra-pro-loop-builder.spectra-no-frame) .wp-block-spectra-pro-loop-builder-child-pagination .wp-block-button__link {
+	background-color: revert;
+	border: revert;
+	border-radius: revert;
+	box-shadow: revert;
+	color: revert;
+	font-family: revert;
+	font-size: revert;
+	font-weight: revert;
+	line-height: revert;
+	padding: revert;
+}
+
+// In the editor, Spectra prints the Post Template as a wrapper, with the list of posts two
+// boxes inside it (`.spectra-post-grid-container › div › .spectra-post-loop-wrapper`), so the
+// list's classes, on the wrapper, lay out one box and Spectra's own grid lays out the posts.
+// Those boxes step out of the layout, so the posts are the wrapper's own items, as they are the
+// `<ul>`'s on the site, and the list's classes lay them out the same. A post the editor shows
+// without selecting it holds its card in a preview box of its own; it fills the item too.
+// `.spectra-post-grid-container` exists only in the canvas, so the site is untouched. The list's
+// box is named outright, at (0,3,1): Spectra's own editor grid on it sits at (0,3,0).
+body .wp-block-spectra-post.spectra-no-frame :where(.spectra-post-grid-container),
+body .wp-block-spectra-post.spectra-no-frame :where(.spectra-post-grid-container) > :where(div),
+body .wp-block-spectra-post.spectra-no-frame :where(.spectra-post-grid-container) .spectra-post-loop-wrapper {
+	display: contents;
+}
+
+body .wp-block-spectra-post.spectra-no-frame :where(.spectra-post-grid-container) :where(.spectra-post-preview-content) {
+	display: grid;
+}

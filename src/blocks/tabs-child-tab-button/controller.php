@@ -46,10 +46,33 @@ $flip_for_rtl  = $attributes['flipForRTL'] ?? false;
 // the same bug 17 lines down.
 $aria_label = ( ! $show_text && '' !== $text ) ? $text : ''; // Aria label is only required when the text is not shown.
 
-// Define text and background colors.
-$style_context                    = $block->context['spectra/tabs/styleColorText'] ?? array();
-$style_color_text                 = $style_context['color']['text'] ?? '';
-$text_color                       = $attributes['textColor'] ?? $block->context['spectra/tabs/textColor'] ?? $style_color_text;
+/*
+ * Define text and background colours.
+ *
+ * Each resolves nearest first: this button's palette pick, then this button's
+ * CUSTOM pick, then the tabs block's palette pick, then the tabs block's
+ * custom pick. The button's own custom pick (`style.color.*`, which is where
+ * core's colour support stores a non-palette colour) used to be missing from
+ * the chain, so the carrier this paints — `--spectra-text-color` and friends —
+ * held the PARENT's value even on a button that had chosen its own. At rest
+ * nothing showed, because core also paints the custom pick inline and that
+ * won; but the active and hover rules in `style.scss` read the carrier with
+ * `!important`, so the current tab, and any tab under the pointer, took the
+ * parent's colour instead of its own.
+ *
+ * `spectra/tabs/styleColorText` is the tabs block's whole `style` attribute,
+ * so its custom text colour comes from the same place.
+ *
+ * @since 1.0.17
+ */
+$own_style    = $attributes['style']['color'] ?? array();
+$parent_style = $block->context['spectra/tabs/styleColorText'] ?? array();
+$parent_style = is_array( $parent_style ) ? ( $parent_style['color'] ?? array() ) : array();
+$custom_pick  = static function ( $style, $key ) {
+	return ( is_array( $style ) && isset( $style[ $key ] ) && is_string( $style[ $key ] ) && '' !== $style[ $key ] ) ? $style[ $key ] : null;
+};
+
+$text_color                       = $attributes['textColor'] ?? $custom_pick( $own_style, 'text' ) ?? $block->context['spectra/tabs/textColor'] ?? $custom_pick( $parent_style, 'text' ) ?? '';
 $text_color_hover                 = $attributes['textColorHover'] ?? $block->context['spectra/tabs/textColorHover'] ?? '';
 $text_color_active                = $attributes['textColorActive'] ?? $block->context['spectra/tabs/textColorActive'] ?? '';
 $text_color_active_hover          = $attributes['textColorActiveHover'] ?? $block->context['spectra/tabs/textColorActiveHover'] ?? '';
@@ -57,11 +80,11 @@ $icon_color                       = $attributes['iconColor'] ?? $block->context[
 $icon_color_hover                 = $attributes['iconColorHover'] ?? $block->context['spectra/tabs/iconColorHover'] ?? '';
 $icon_color_active                = $attributes['iconColorActive'] ?? $block->context['spectra/tabs/iconColorActive'] ?? '';
 $icon_color_active_hover          = $attributes['iconColorActiveHover'] ?? $block->context['spectra/tabs/iconColorActiveHover'] ?? '';
-$background_color                 = $attributes['backgroundColor'] ?? $block->context['spectra/tabs/backgroundColor'] ?? '';
+$background_color                 = $attributes['backgroundColor'] ?? $custom_pick( $own_style, 'background' ) ?? $block->context['spectra/tabs/backgroundColor'] ?? '';
 $background_color_hover           = $attributes['backgroundColorHover'] ?? $block->context['spectra/tabs/backgroundColorHover'] ?? '';
 $background_color_active          = $attributes['backgroundColorActive'] ?? $block->context['spectra/tabs/backgroundColorActive'] ?? '';
 $background_color_active_hover    = $attributes['backgroundColorActiveHover'] ?? $block->context['spectra/tabs/backgroundColorActiveHover'] ?? '';
-$background_gradient              = $attributes['backgroundGradient'] ?? $block->context['spectra/tabs/backgroundGradient'] ?? '';
+$background_gradient              = $attributes['backgroundGradient'] ?? $custom_pick( $own_style, 'gradient' ) ?? $block->context['spectra/tabs/backgroundGradient'] ?? '';
 $background_gradient_hover        = $attributes['backgroundGradientHover'] ?? $block->context['spectra/tabs/backgroundGradientHover'] ?? '';
 $background_gradient_active       = $attributes['backgroundGradientActive'] ?? $block->context['spectra/tabs/backgroundGradientActive'] ?? '';
 $background_gradient_active_hover = $attributes['backgroundGradientActiveHover'] ?? $block->context['spectra/tabs/backgroundGradientActiveHover'] ?? '';
@@ -75,14 +98,23 @@ $tab_button_contexts = array(
 	'isActive'   => ( 0 === $current_tab ),
 );
 
-// Define base classes.
+/*
+ * Define base classes.
+ *
+ * The four `spectra-icon-color*` classes are gone. They gated the icon rules in
+ * `style.scss`, and were computed from values `spectra/tabs` publishes as
+ * context — so registering those per-device strips them before this runs and
+ * the classes would never appear again.
+ *
+ * The rules read the custom properties directly now, each chaining back to the
+ * state beneath it, which also replaces the two selector rules that used to
+ * express "an icon colour is set but no icon hover colour".
+ *
+ * @since 1.0.17
+ */
 $icon_classes = array(
 	'spectra-button__icon',
 	"spectra-button__icon-position-$icon_position",
-	$icon_color ? 'spectra-icon-color' : '',
-	( $icon_color_hover || $text_color_hover ) ? 'spectra-icon-color-hover' : '',
-	$icon_color_active ? 'spectra-icon-color-active' : '',
-	( $icon_color_active_hover || $text_color_active_hover ) ? 'spectra-icon-color-active-hover' : '',
 );
 
 // Check if the icon is a custom SVG (array format or raw SVG string).

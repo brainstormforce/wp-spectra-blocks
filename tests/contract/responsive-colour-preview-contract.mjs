@@ -125,6 +125,75 @@ const sources = [
 
 let checked = 0;
 
+/**
+ * A render source with any imported colour maps appended.
+ *
+ * `colourVarStyles()` is often called with a map written inline, which the
+ * checks below can read straight from the render source. Three of the accordion
+ * blocks share one map from a module instead, deliberately: they emit the SAME
+ * carrier variables at three nesting levels, and three inline copies would be
+ * free to drift from each other and from the PHP.
+ *
+ * So when the second argument is an identifier rather than a literal, the
+ * module it was imported from is read and appended. The checks then see the map
+ * either way, and sharing a map stays the better-written option rather than the
+ * one the contract punishes.
+ *
+ * A producer can also live in a sibling module of the block, kept free of
+ * editor imports so a contract can load it in plain node (`spectra/tabs`
+ * paints its Overall Background through `./overall-background.js`). Those
+ * relative imports are appended too, so a producer that reads `attrs.<key>`
+ * there counts the same as one written inline.
+ *
+ * @param {string} root The plugin root.
+ * @param {string} src  The render.js source.
+ * @param {string} dir  The directory of the render.js, for relative imports.
+ * @return {string} The source, plus any imported map and sibling modules.
+ */
+function withImportedMaps( root, src, dir = '' ) {
+	const identifiers = [ ...src.matchAll( /colourVarStyles\(\s*[^,)]+,\s*([A-Z][A-Z0-9_]*)\s*\)/g ) ].map(
+		( m ) => m[ 1 ]
+	);
+
+	let extra = '';
+
+	for ( const identifier of new Set( identifiers ) ) {
+		const imported = src.match(
+			new RegExp( `import\\s*\\{[^}]*\\b${ identifier }\\b[^}]*\\}\\s*from\\s*'([^']+)'` )
+		);
+
+		if ( ! imported ) {
+			continue;
+		}
+
+		// Only the project's own alias is followed; a package import is not ours
+		// to read.
+		const aliased = imported[ 1 ].replace( /^@spectra-helpers\//, 'src/helpers/' );
+
+		if ( aliased === imported[ 1 ] ) {
+			continue;
+		}
+
+		const modulePath = resolve( root, `${ aliased }.js` );
+
+		if ( existsSync( modulePath ) ) {
+			extra += readFileSync( modulePath, 'utf8' );
+		}
+	}
+
+	if ( dir ) {
+		for ( const [ , relative ] of src.matchAll( /import\s*\{[^}]*\}\s*from\s*'(\.\/[^']+)'/g ) ) {
+			const modulePath = resolve( dir, relative.endsWith( '.js' ) ? relative : `${ relative }.js` );
+
+			if ( existsSync( modulePath ) ) {
+				extra += readFileSync( modulePath, 'utf8' );
+			}
+		}
+	}
+
+	return extra ? `${ src }\n${ extra }` : src;
+}
+
 for ( const [ root, phpPath ] of sources ) {
 	if ( ! existsSync( phpPath ) ) {
 		// Pro is a sibling checkout and is absent from the free plugin's CI.
@@ -142,7 +211,7 @@ for ( const [ root, phpPath ] of sources ) {
 			continue;
 		}
 
-		const src = readFileSync( renderPath, 'utf8' );
+		const src = withImportedMaps( root, readFileSync( renderPath, 'utf8' ), dirname( renderPath ) );
 
 		check(
 			`${ blockName }: bands in the editor at all`,
@@ -159,10 +228,15 @@ for ( const [ root, phpPath ] of sources ) {
 		for ( const attribute of attributes ) {
 			checked++;
 
-			// Derivable through the shared helper …
-			const viaHelper = new RegExp(
-				`colourVarStyles\\([^)]*\\b${ attribute }\\s*:`
-			).test( src.replace( /\s+/g, ' ' ) );
+			// Derivable through the shared helper — either as a map written
+			// inline at the call, or as an entry in a map module the render
+			// imports, which `withImportedMaps()` has appended. Both are the
+			// same thing to `colourVarStyles()`: an attribute name paired with
+			// the custom property it is emitted as.
+			const viaHelper =
+				new RegExp( `colourVarStyles\\([^)]*\\b${ attribute }\\s*:` ).test(
+					src.replace( /\s+/g, ' ' )
+				) || new RegExp( `\\b${ attribute }\\s*:\\s*'--` ).test( src );
 
 			// … or through a config entry that READS FROM ATTRS rather than
 			// capturing the value, paired with an attrs-driven producer.
@@ -171,11 +245,25 @@ for ( const [ root, phpPath ] of sources ) {
 			).test( src );
 			const attrsDriven = /buildSpectraStyles\(\s*attrs\b/.test( src );
 
+			// … or through a hand-written producer that reads the attribute off
+			// the `attrs` it is handed. `colourVarStyles()` does not fit every
+			// block: a colour the block does not wear itself needs a
+			// selector-scoped group, which only a bespoke producer can return —
+			// `spectra/accordion` paints its hover colours on the child items.
+			// Reading `attrs.<attribute>` is what makes a producer band-safe,
+			// because the helper re-runs it over each band's own attributes;
+			// what this contract is really guarding against is a producer that
+			// closes over an already-resolved base value.
+			const viaProducer = new RegExp(
+				`attrs\\??\\.${ attribute }\\b`
+			).test( src );
+
 			check(
 				`${ blockName }: ${ attribute } is derivable per band in the editor`,
-				viaHelper || ( entry && attrsDriven ),
+				viaHelper || viaProducer || ( entry && attrsDriven ),
 				'its producer would return the BASE value for every band — add it to a ' +
-					'colourVarStyles() map, or drop the captured `value:` from its config entry'
+					'colourVarStyles() map, read it off `attrs` in a producer, or drop the ' +
+					'captured `value:` from its config entry'
 			);
 		}
 	}

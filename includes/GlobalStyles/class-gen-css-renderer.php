@@ -86,6 +86,9 @@ class GenCssRenderer {
 	 *                                  'classes'       => array( 'gs-x' => array( 'default' => array( 'gap' => '1rem' ) ) ),
 	 *                                  'wrapperStyles' => array( '.x a' => array( 'display' => 'none' ) ),
 	 *                                  'rootRules'     => array( 'html::before' => array( 'display' => 'none' ) ) ) ),
+	 *     'containerQuery' => array( '(min-width: 32rem)' => array(
+	 *                                  'classes'       => array( 'card--row' => array( 'default' => array( 'flex-direction' => 'row' ) ) ),
+	 *                                  'wrapperStyles' => array( '.card--row .card__media' => array( 'width' => '40%' ) ) ) ),
 	 *   )
 	 *
 	 * How each bucket is handled — scope depends on context (frontend vs editor):
@@ -105,6 +108,8 @@ class GenCssRenderer {
 	 *   rootRules     → `{selector} { … }`  (frontend only, no prefix, after wrapperStyles;
 	 *                   preceded by `html:root { --… }` so a root pseudo-element can read the tokens)
 	 *   mediaQuery    → each wrapped in `@media {query} { …classes…  …wrapperStyles…  …rootRules… }`
+	 *   containerQuery → each wrapped in `@container {prelude} { … }`, the same three buckets,
+	 *                   after every `@media` block, in the payload's order
 	 * where  `<root>`       = `body` (frontend) | `body.editor-styles-wrapper, div.editor-styles-wrapper` (editor)
 	 *        `<sel-prefix>` = `body` (frontend) | `.editor-styles-wrapper` (editor)
 	 * Page isolation comes from the per-post enqueue, so NO page id appears in any
@@ -213,7 +218,12 @@ class GenCssRenderer {
 		// 5b. Root-headed rules — front end only, after the wrappers. A pseudo-element
 		// of `html` cannot read tokens printed on `body`, so they re-print on `html:root`.
 		$root_rules = $is_editor ? array() : self::assoc( $payload['rootRules'] ?? array() );
-		$media_root = $is_editor ? array() : array_filter( array_column( self::assoc( $payload['mediaQuery'] ?? array() ), 'rootRules' ) );
+		$media_root = $is_editor ? array() : array_filter(
+			array_merge(
+				array_column( self::assoc( $payload['mediaQuery'] ?? array() ), 'rootRules' ),
+				array_column( self::assoc( $payload['containerQuery'] ?? array() ), 'rootRules' )
+			)
+		);
 		if ( array() !== $root_rules || array() !== $media_root ) {
 			$tokens  = array_merge( $scope_vars, $root_styles, $preset_lock, $custom_vars );
 			$tokens  = array_filter( $tokens, static fn( $prop ) => str_starts_with( (string) $prop, '--' ), ARRAY_FILTER_USE_KEY );
@@ -249,6 +259,28 @@ class GenCssRenderer {
 			$rules = trim( $rules );
 			if ( '' !== $rules ) {
 				$parts[] = '@media ' . $query . " {\n" . $rules . "\n}";
+			}
+		}
+
+		// 7. Container queries: each `@container {prelude}` block, its buckets rendered as a
+		// mediaQuery entry's are, in the payload's order, after every `@media` block. A
+		// container rule answers to the box it sits in, never to the viewport, so it has no
+		// place in the mobile-first order above; it follows it, as the source writes it
+		// after its own base rules.
+		foreach ( self::assoc( $payload['containerQuery'] ?? array() ) as $query => $buckets ) {
+			// A payload rendered without the store (the editor's /render preview) still
+			// prints only a prelude that keeps to its own block.
+			if ( ! is_string( $query ) || ! Sanitizer::is_container_prelude( $query ) || ! is_array( $buckets ) ) {
+				continue;
+			}
+			$inner  = self::render_classes( self::assoc( $buckets['classes'] ?? array() ), $class_prefix, $class_joiner )['base'];
+			$inner .= self::render_wrappers( self::assoc( $buckets['wrapperStyles'] ?? array() ), $sel_prefix );
+			if ( ! $is_editor ) {
+				$inner .= self::render_wrappers( self::assoc( $buckets['rootRules'] ?? array() ), '' );
+			}
+			$inner = trim( $inner );
+			if ( '' !== $inner ) {
+				$parts[] = '@container ' . $query . " {\n" . $inner . "\n}";
 			}
 		}
 

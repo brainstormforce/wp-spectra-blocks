@@ -11,7 +11,7 @@ import { createBlock } from '@wordpress/blocks';
  */
 import { spectraClassNames } from '@spectra-helpers';
 import { useSpectraStyles, buildSpectraStyles } from '@spectra-hooks';
-import { getResponsivePreviewCss } from '@spectra-helpers/responsive-preview';
+import { colourVarStyles, getResponsivePreviewCss } from '@spectra-helpers/responsive-preview';
 
 /**
  * Progress-bar sizing custom properties.
@@ -34,6 +34,30 @@ const getBarSizeStyles = ( attrs ) => ( {
 	'--spectra-counter-bar-border-radius':
 		attrs.barBorderRadius !== undefined ? `${ attrs.barBorderRadius }px` : undefined,
 } );
+
+/**
+ * Progress colour custom properties.
+ *
+ * Painted through a producer rather than the `useSpectraStyles` config for the
+ * same reason as `getBarSizeStyles`: the canvas's per-device preview re-derives
+ * the declarations per band from this one function, so base and bands cannot
+ * disagree.
+ *
+ * No fallbacks. `style.scss` repeats `#007cba` / `#e0e0e0` as `var()` fallbacks
+ * on the circular `stroke` rules, and the child's repeats `#4a90e2` / `#e6e6e6`
+ * on the bar rules, so an unauthored value is already covered. A default here
+ * would also give base a value the bands could never differ from, and the
+ * preview emits only what differs from base.
+ *
+ * @since x.x.x
+ * @param {Object} attrs The block attributes.
+ * @return {Object} The style object.
+ */
+const getProgressColourStyles = ( attrs ) =>
+	colourVarStyles( attrs, {
+		progressColor: '--spectra-counter-progress-color',
+		progressBackgroundColor: '--spectra-counter-progress-bg-color',
+	} );
 
 /**
  * The render function for the Counter block.
@@ -283,6 +307,7 @@ const Render = ( props ) => {
 		producers: [
 			( attrs ) => buildSpectraStyles( attrs, buildConfig( attrs ) ).style,
 			getBarSizeStyles,
+			getProgressColourStyles,
 		],
 	} );
 
@@ -293,8 +318,7 @@ const Render = ( props ) => {
 	// Add counter-specific styles.
 	const counterStyles = {
 		...style,
-		'--spectra-counter-progress-color': progressColor || '#007cba',
-		'--spectra-counter-progress-bg-color': progressBackgroundColor || '#e0e0e0',
+		...getProgressColourStyles( attributes ),
 		'--spectra-counter-progress-size': progressSize || '300px',
 		'--spectra-counter-stroke-width': progressStrokeWidth ? `${progressStrokeWidth}px` : '8px',
 		...getBarSizeStyles( attributes ),

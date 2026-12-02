@@ -9,7 +9,7 @@
  *   Layer 2 — Custom Attributes: a name/value repeater with an explicit
  *             "+ Add Attribute" button and per-row remove buttons, on every block.
  *
- * @since x.x.x
+ * @since 1.0.17
  */
 
 import { InspectorControls } from '@wordpress/block-editor';
@@ -42,7 +42,7 @@ import {
  * Mirrors the PHP `current_user_can('unfiltered_html')` check. Defaults to
  * true when the localized data is absent (e.g. unit test environments).
  *
- * @since x.x.x
+ * @since 1.0.17
  */
 const canEdit = window?.spectraBlocksHtmlAttrs?.canEdit ?? true;
 
@@ -54,7 +54,7 @@ const canEdit = window?.spectraBlocksHtmlAttrs?.canEdit ?? true;
  * still have an object-shaped value in the editor. Normalise it here so all
  * downstream code can safely call Array methods.
  *
- * @since x.x.x
+ * @since 1.0.17
  *
  * @param {*} raw - The raw htmlAttributes value from block attributes.
  * @return {Array} Guaranteed array of { attribute, value } objects.
@@ -76,7 +76,7 @@ const normalizeAttrs = ( raw ) => {
  * global datetime (with Z or numeric offset), and duration strings.
  * An empty value is considered valid (the field is optional).
  *
- * @since x.x.x
+ * @since 1.0.17
  *
  * @param {string} value - The candidate datetime string.
  * @return {boolean} True when the value is empty or matches a recognised format.
@@ -103,7 +103,7 @@ const isValidDatetime = ( value ) => {
 /**
  * Renders the appropriate control for a single contextual field definition.
  *
- * @since x.x.x
+ * @since 1.0.17
  *
  * @param {Object}   props
  * @param {Object}   props.field        - Field definition from TAG_ATTRIBUTE_CONFIG.
@@ -187,7 +187,7 @@ const ContextualFieldControl = ( { field, currentValue, onChange } ) => {
  * so the fields appear inline (adjacent to the HTML Tag selector) rather than in
  * a separate panel. Returns null when the active tag has no contextual fields.
  *
- * @since x.x.x
+ * @since 1.0.17
  *
  * @param {Object}   props
  * @param {string}   props.tag            - The currently selected HTML tag (lowercase).
@@ -254,7 +254,7 @@ const ContextualTagItems = ( { tag, htmlAttributes, clientId, setAttributes, exc
 /**
  * A committed attribute row (name/value pair already saved to block attributes).
  *
- * @since x.x.x
+ * @since 1.0.17
  *
  * @param {Object}   props
  * @param {Object}   props.row      - The { attribute, value } object.
@@ -320,7 +320,7 @@ const AttributeRow = ( { row, index, onChange, onRemove } ) => {
  * remove button. An explicit "+ Add Attribute" button appends a new empty row.
  * Used by both CustomAttributesSection (per-block / Settings group) and the HOC.
  *
- * @since x.x.x
+ * @since 1.0.17
  *
  * @param {Object}   props
  * @param {string}   props.tag            - Currently selected HTML tag.
@@ -331,21 +331,27 @@ const AttributeRow = ( { row, index, onChange, onRemove } ) => {
 /**
  * A row is complete — and so worth persisting — once it has a name and a value.
  * A "0" counts as a value; whitespace alone does not. Boolean attributes
- * (download, open, reversed, …) are complete with just a name, since they render
- * as bare attributes.
+ * (download, open, reversed, …) and data-* hooks are complete with just a name,
+ * since they render as bare attributes.
  *
  * @param {Object} row - The { attribute, value } row.
  * @return {boolean} Whether the row should be written to block attributes.
  */
 const isCompleteRow = ( row ) => {
-	const name = ( row.attribute || '' ).trim();
+	const name = ( row.attribute || '' ).trim().toLowerCase();
 	if ( '' === name ) {
 		return false;
 	}
 	// A value makes any row complete. A boolean attribute (download, open,
 	// reversed, …) is complete with no value — it renders as a bare attribute,
 	// so it must not be treated as an unfinished row and dropped. See #568.
-	return ( row.value || '' ).trim() !== '' || BOOLEAN_ATTRS.has( name.toLowerCase() );
+	// A data-* hook is too: its presence is what a page's script or CSS reads
+	// (`[data-tabs]`), as the render keeps it (class-html-attributes.php).
+	return (
+		( row.value || '' ).trim() !== '' ||
+		BOOLEAN_ATTRS.has( name ) ||
+		/^data-[a-z0-9]/.test( name )
+	);
 };
 
 const CustomAttributesBody = ( { tag, htmlAttributes, setAttributes } ) => {
@@ -426,7 +432,7 @@ const CustomAttributesBody = ( { tag, htmlAttributes, setAttributes } ) => {
  * Renders in the Advanced tab for all blocks including spectra/content and
  * spectra/container, keeping it separate from the tag selector controls.
  *
- * @since x.x.x
+ * @since 1.0.17
  *
  * @param {Object}   props
  * @param {string}   props.tag            - Currently selected HTML tag.
@@ -460,7 +466,7 @@ const CustomAttributesSection = ( { tag, htmlAttributes, setAttributes } ) => {
  * BlockContextualItems for these blocks; their own settings.js renders
  * CustomAttributesSection directly (in the Advanced panel).
  *
- * @since x.x.x
+ * @since 1.0.17
  */
 const PER_BLOCK_TAG_PANEL = new Set( [ 'spectra/content', 'spectra/container' ] );
 
@@ -471,7 +477,7 @@ const PER_BLOCK_TAG_PANEL = new Set( [ 'spectra/content', 'spectra/container' ] 
  * blocks via the `spectra.blockContextualFields` WordPress filter. Returns null
  * when no fields are registered for this block or editing is not permitted.
  *
- * @since x.x.x
+ * @since 1.0.17
  *
  * @param {Object}   props
  * @param {string}   props.blockName      - The block name (e.g. 'spectra/image').
@@ -546,7 +552,7 @@ const BlockContextualItems = ( { blockName, htmlAttributes, clientId, setAttribu
  * block-specific fields. All other blocks get BlockContextualItems +
  * CustomAttributesSection via the HOC.
  *
- * @since x.x.x
+ * @since 1.0.17
  *
  * @param {Function} BlockEdit - The original block edit component.
  * @return {Function} Enhanced block edit component with HTML attribute panels.

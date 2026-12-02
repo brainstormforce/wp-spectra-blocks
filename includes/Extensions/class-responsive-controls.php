@@ -527,10 +527,17 @@ class ResponsiveControls {
 	 * (which never happens between dev builds). Bump on ANY change to
 	 * Responsive_Attribute_CSS / generate_responsive_css output.
 	 *
+	 * That includes changes made from PRO. Pro extends the definitions
+	 * through `spectra_blocks_responsive_attr_definitions`, so registering an
+	 * attribute there changes this generator's output — but the constant lives
+	 * here and Pro cannot reach it. A Pro-only release therefore serves stale
+	 * CSS unless a bump ships alongside it. This is one of those bumps: it
+	 * carries Pro's eleven login/register form colours.
+	 *
 	 * @var string
 	 * @since 1.0.0
 	 */
-	const CSS_GENERATOR_VERSION = '47';
+	const CSS_GENERATOR_VERSION = '48';
 
 	/**
 	 * Add inline responsive CSS only once per request.
@@ -1697,6 +1704,11 @@ class ResponsiveControls {
 				'data-spectra-id',
 				esc_attr( $spectra_id )
 			);
+
+			// Mark which registered attributes carry a value, for the stylesheets' gates.
+			foreach ( ResponsiveAttributeCSS::authored_marker_classes( $block_name, $attrs ) as $marker ) {
+				$processor->add_class( $marker );
+			}
 
 			// Get the updated HTML with our attribute added.
 			$block_content = $processor->get_updated_html();

@@ -1,6 +1,6 @@
 {
 	"name": "spectra-blocks",
-	"version": "1.0.16",
+	"version": "1.0.17",
 	"description": "Spectra Blocks - A fresh Gutenberg block plugin",
 	"author": "The WordPress Contributors",
 	"license": "GPL-2.0-or-later",
@@ -12,7 +12,7 @@
 		"format": "wp-scripts format",
 		"lint:css": "wp-scripts lint-style",
 		"lint:js": "wp-scripts lint-js",
-		"test:contract": "node tests/contract/imported-baseline-contract.mjs && node tests/contract/legacy-migration-markup-backed-contract.mjs && node tests/contract/zip-ai-notice-logic-contract.mjs && node tests/contract/responsive-shadow-preview-contract.mjs && node tests/contract/responsive-sizing-preview-contract.mjs && node tests/contract/responsive-colour-preview-contract.mjs",
+		"test:contract": "node tests/contract/imported-baseline-contract.mjs && node tests/contract/legacy-migration-markup-backed-contract.mjs && node tests/contract/zip-ai-notice-logic-contract.mjs && node tests/contract/responsive-shadow-preview-contract.mjs && node tests/contract/responsive-sizing-preview-contract.mjs && node tests/contract/responsive-colour-preview-contract.mjs && node tests/contract/accordion-header-hover-contract.mjs && node tests/contract/tab-button-own-colour-contract.mjs && node tests/contract/responsive-reset-panels-contract.mjs && node tests/contract/tab-panel-text-inherit-contract.mjs && node tests/contract/tab-button-own-colour-editor-contract.mjs && node tests/contract/tabs-overall-background-editor-contract.mjs && node tests/contract/accordion-inherited-colour-contract.mjs",
 		"packages-update": "wp-scripts packages-update",
 		"synctextdomains": "grunt synctextdomains",
 		"i18n": "grunt i18n",

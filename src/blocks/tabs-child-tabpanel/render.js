@@ -12,6 +12,11 @@ import { useSelect, useDispatch } from '@wordpress/data';
  * Internal dependencies.
  */
 import { useSpectraStyles } from '@spectra-hooks';
+import {
+	colourVarStyles,
+	getResponsivePreviewCss,
+} from '@spectra-helpers/responsive-preview';
+import { PANEL_COLOUR_VARS_OWN } from '@spectra-helpers/nested-colour-carriers';
 import { spectraClassNames } from '@spectra-helpers';
 import { getTabpanelIndex } from '@spectra-blocks/tabs/helpers';
 import { RenderFullWidthAppenderWhenEmpty } from '@spectra-components/block-appender';
@@ -34,22 +39,20 @@ const Render = ( props ) => {
 			'spectra/tabs/textColorSecondary': inheritedTextColor,
 			'spectra/tabs/textColorHoverSecondary': inheritedTextColorHover,
 			'spectra/tabs/styleColorText': inheritedStyleColorText,
-			'spectra/tabs/backgroundColorSecondary': inheritedBackgroundColor,
-			'spectra/tabs/backgroundColorHoverSecondary': inheritedBackgroundColorHover,
-			'spectra/tabs/backgroundGradientSecondary': inheritedBackgroundGradient,
-			'spectra/tabs/backgroundGradientHoverSecondary': inheritedBackgroundGradientHover,
 		},
 		attributes,
 	} = props;
 
+	/*
+	 * Only `currentTab` is still resolved here, plus the two colours the
+	 * `has-text-color` class below is decided from. The VALUES now ride the
+	 * `--spectra-panel-*` carriers, emitted further down, so nothing in this
+	 * block resolves the chain any more.
+	 */
 	const {
 		currentTab,
 		textColor = inheritedTextColor || inheritedStyleColorText?.color?.text,
 		textColorHover = inheritedTextColorHover,
-		backgroundColor = inheritedBackgroundColor,
-		backgroundColorHover = inheritedBackgroundColorHover,
-		backgroundGradient = inheritedBackgroundGradient,
-		backgroundGradientHover = inheritedBackgroundGradientHover,
 	} = attributes;
 
 	const tabpanelIndex = getTabpanelIndex( clientId );
@@ -89,15 +92,20 @@ const Render = ( props ) => {
 		}
 	}, [ isSelected, tabParentId, currentTab, updateBlockAttributes ] );
 
-	// Configuration for the useSpectraStyles hook.
-	const config = [
-		{ key: 'textColor', value: textColor },
-		{ key: 'textColorHover', value: textColorHover },
-		{ key: 'backgroundColor', value: backgroundColor },
-		{ key: 'backgroundColorHover', value: backgroundColorHover },
-		{ key: 'backgroundGradient', value: backgroundGradient },
-		{ key: 'backgroundGradientHover', value: backgroundGradientHover },
-	];
+	/*
+	 * The six colour entries that stood here are gone.
+	 *
+	 * They resolved this panel's colour chain — own, then the tabs block's
+	 * `…Secondary` — and painted the winner inline. An inline declaration
+	 * outranks a stylesheet rule of any specificity, so the base value applied
+	 * at every width and no band could show.
+	 *
+	 * Both levels emit under `--spectra-panel-*` now, each on its own element,
+	 * and `style.scss` reads them ungated. Only the three `…Hover` attributes
+	 * were ever this block's own; the rest-state three name attributes
+	 * `block.json` never declared.
+	 */
+	const config = [];
 
 	// Custom class names
 	const customClassNames = [
@@ -109,13 +117,28 @@ const Render = ( props ) => {
 	const { style, classNames } = useSpectraStyles( attributes, config, customClassNames );
 
 	// Use the block props, with the added CSS varialbes and their related classes.
+	// Per-device preview for the canvas — see `helpers/responsive-preview.js`.
+	const responsivePreviewCss = getResponsivePreviewCss( {
+		clientId,
+		attributes,
+		blockName: 'spectra/tabs-child-tabpanel',
+		producers: [ ( attrs ) => colourVarStyles( attrs, PANEL_COLOUR_VARS_OWN ) ],
+	} );
+
 	const blockProps = useBlockProps( {
-		style,
+		style: {
+			...style,
+			// Base. The bands above out-rank it with `!important`, and the tabs
+			// block's carrier is out-ranked by it, which is the precedence this
+			// chain has always had.
+			...colourVarStyles( attributes, PANEL_COLOUR_VARS_OWN ),
+		},
 		className: spectraClassNames( classNames ),
 	} );
 
 	return (
 		<div { ...blockProps } >
+			{ responsivePreviewCss && <style>{ responsivePreviewCss }</style> }
 			<InnerBlocks
 				templateLock={ false }
 				renderAppender={ RenderFullWidthAppenderWhenEmpty( clientId ) }

@@ -13,6 +13,10 @@ import { useCallback } from '@wordpress/element';
  */
 import { spectraClassNames } from '@spectra-helpers';
 import { useSpectraStyles } from '@spectra-hooks';
+import {
+	colourVarStyles,
+	getResponsivePreviewCss,
+} from '@spectra-helpers/responsive-preview';
 import { helperIcons } from '../../helpers/block-icons';
 import { hasIconSetting } from './icon-setting';
 
@@ -98,6 +102,19 @@ function OutdentUI( { clientId } ) {
  * @since 1.0.16
  * @return {Element} Element to render.
  */
+/**
+ * The hover text colour, shared down the list chain.
+ *
+ * `spectra/list` > `list-child-item` > `list-child-icon` can each supply it.
+ * Each level emits it on its OWN element and the nearest one wins, which is
+ * the precedence the controllers' `own ?? context` resolution expressed — and
+ * unlike the inline paint it replaces, it survives being per-device.
+ *
+ * @since x.x.x
+ * @type {Object}
+ */
+const LIST_HOVER_VARS = { textColorHover: '--spectra-text-color-hover' };
+
 const Render = ( props ) => {
 	const {
 		attributes,
@@ -111,7 +128,6 @@ const Render = ( props ) => {
 		start,
 		alignment,
 		textColor,
-		textColorHover,
 	} = attributes;
 
 	// An item added to a converted list wears the item before it: a converted item keeps its
@@ -128,7 +144,8 @@ const Render = ( props ) => {
 	// Configuration for the useSpectraStyles hook.
 	const config = [
 		{ key: 'textColor', class: 'spectra-text-color', value: textColor },
-		{ key: 'textColorHover', class: 'spectra-text-color-hover', value: textColorHover },
+		// `textColorHover` is per-device now and rides a carrier, emitted
+		// below — a captured value here would paint the base at every band.
 		{ key: 'backgroundColor' },
 		{ key: 'backgroundColorHover' },
 		{ key: 'backgroundGradient' },
@@ -152,9 +169,22 @@ const Render = ( props ) => {
 		}
 	}
 
+	// Per-device preview for the canvas — see `helpers/responsive-preview.js`.
+	const responsivePreviewCss = getResponsivePreviewCss( {
+		clientId,
+		attributes,
+		blockName: 'spectra/list',
+		producers: [ ( attrs ) => colourVarStyles( attrs, LIST_HOVER_VARS ) ],
+	} );
+
 	const blockProps = useBlockProps( {
 		className: spectraClassNames( classNames ),
-		style,
+		style: {
+			...style,
+			// Base. The bands above out-rank it with `!important`, and a
+			// nearer level's value out-ranks it by nesting.
+			...colourVarStyles( attributes, LIST_HOVER_VARS ),
+		},
 		...listProps
 	} );
 
@@ -194,6 +224,7 @@ const Render = ( props ) => {
 
 	return (
 		<>
+			{ responsivePreviewCss && <style>{ responsivePreviewCss }</style> }
 			<ListTag { ...innerBlocksProps } />
 			{ controls }
 		</>

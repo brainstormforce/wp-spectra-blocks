@@ -487,6 +487,9 @@ class HtmlAttributes {
 			$name       = strtolower( trim( (string) ( $entry['attribute'] ?? '' ) ) );
 			$value      = (string) ( $entry['value'] ?? '' );
 			$is_boolean = in_array( $name, self::BOOLEAN_ATTRS, true );
+			// A data-* attribute is complete with no value too: its presence is the
+			// hook a page's script or CSS reads (`[data-tabs]`), so it renders bare.
+			$is_bare = $is_boolean || 1 === preg_match( '/^data-[a-z0-9]/', $name );
 
 			if ( '' === $name ) {
 				continue;
@@ -496,8 +499,9 @@ class HtmlAttributes {
 			// repeater row the author has not finished). Compare the trimmed
 			// string rather than empty(), so a literal "0" — a real value, e.g.
 			// tabindex="0" — is kept. Boolean attributes (download, reversed,
-			// open, …) are valid with no value, so they are NOT skipped here.
-			if ( '' === trim( $value ) && ! $is_boolean ) {
+			// open, …) and data-* hooks are valid with no value, so they are NOT
+			// skipped here.
+			if ( '' === trim( $value ) && ! $is_bare ) {
 				continue;
 			}
 
@@ -511,9 +515,10 @@ class HtmlAttributes {
 				continue;
 			}
 
-			// A boolean attribute with no value renders as a bare attribute
-			// (e.g. `<a download>`). set_attribute( $name, true ) emits that.
-			if ( $is_boolean && '' === trim( $value ) ) {
+			// A boolean attribute or a data-* hook with no value renders as a bare
+			// attribute (e.g. `<a download>`, `<div data-tabs>`).
+			// set_attribute( $name, true ) emits that.
+			if ( $is_bare && '' === trim( $value ) ) {
 				$sanitized[ $name ] = true;
 				continue;
 			}

@@ -27,47 +27,97 @@ $default-padding: var(--wp--preset--spacing--30, 0.67rem);
 
 	// Dynamic styles - specificity (0,2,0) and higher.
 	&[class*="wp-block"] {
-		// Variable based CSS - Text Color.
-		&.spectra-text-color {
-			color: var(--spectra-text-color);
 
-			// When there's a text color, everything inside should inherit.
-			*:not(.spectra-text-color) {
+		/*
+		 * Ungated, and reading `--spectra-panel-*` rather than the plain names.
+		 *
+		 * These six used to sit behind `.spectra-text-color` and friends,
+		 * classes that came from the inline paint the per-device registrations
+		 * replace — with the paint gone the classes never appear, so a gated
+		 * rule would never apply.
+		 *
+		 * The carrier is separate from `--spectra-text-color` because
+		 * `spectra/tabs` publishes TWO colour sets from one element: the
+		 * primary set the tab buttons and triggers wear, and the `…Secondary`
+		 * set this panel wears. Both subtrees inherit from that element, so one
+		 * set of names cannot carry both.
+		 *
+		 * Resolved on THIS element, so the panel's own value wins if it has one
+		 * and the tabs' comes through, inherited, if it does not.
+		 *
+		 * With nothing set the declaration is invalid at computed-value time
+		 * and falls back to `unset` — inherit for `color`, the initial value for
+		 * the other two — which is what applied before, when the gate kept the
+		 * rule out of the cascade entirely.
+		 *
+		 * Each hover chain ends at the REST carrier so an unset hover colour
+		 * leaves the rest colour standing instead of clearing it.
+		 *
+		 * `background-image` rather than the `background` shorthand: the
+		 * shorthand also resets `background-color`, which the rule above sets.
+		 */
+		// Gated on the tabs block having authored the colour (`.spectra-has-*`).
+		:where(.wp-block-spectra-tabs.spectra-has-text-color-secondary) & {
+			color: var(--spectra-panel-text-color);
+		}
+
+		/*
+		 * Everything inside follows the panel's text colour.
+		 *
+		 * Themes colour headings explicitly — Astra's `h2`, Spectra One's
+		 * theme.json — so a heading inside the panel kept the theme colour while
+		 * the paragraphs beside it inherited. The 1.0.14 stylesheet forced the
+		 * descendants to inherit whenever the panel carried a text colour; the
+		 * move to carriers dropped that, and the panel's own colour is now core's
+		 * `has-text-color` paint, which never had it.
+		 *
+		 * Restored for both sources of a resting colour — the panel's own core
+		 * pick and the tabs block's Panel Text — and excluding a child that
+		 * authored a colour of its own, so that colour still wins. (0,6,0) and
+		 * up, above any theme heading rule.
+		 */
+		&.has-text-color,
+		:where(.wp-block-spectra-tabs.spectra-has-text-color-secondary) & {
+
+			*:not(.has-text-color):not(.spectra-has-text-color):not(.spectra-text-color) {
 				color: inherit;
 			}
 		}
 
-		// Variable based CSS - Background Color.
-		&.spectra-background-color {
-			background-color: var(--spectra-background-color);
+		:where(.wp-block-spectra-tabs.spectra-has-background-color-secondary) & {
+			background-color: var(--spectra-panel-background-color);
 		}
 
-		// Variable based CSS - Background Gradient.
-		&.spectra-background-gradient {
-			background: var(--spectra-background-gradient);
+		:where(.wp-block-spectra-tabs.spectra-has-background-gradient-secondary) & {
+			background-image: var(--spectra-panel-background-gradient);
 		}
 
 		// The hover and focus within state for this block.
 		&:hover,
 		&:focus-within {
-			// Variable based CSS - Text Color on Hover.
-			&.spectra-text-color-hover {
-				color: var(--spectra-text-color-hover) !important;
+			// Gated on the author of the value: `.spectra-has-*` is placed by the
+			// responsive-controls extension on the block that set it (this block or
+			// its parent). Ungated, an unset carrier computes to `unset` and the
+			// `!important` would wipe whatever was there.
+			:where(.wp-block-spectra-tabs.spectra-has-text-color-hover-secondary, .wp-block-spectra-tabs.spectra-has-text-color-secondary) &,
+			&.spectra-has-text-color-hover {
+				color: var(--spectra-panel-text-color-hover, var(--spectra-panel-text-color)) !important;
 
-				// When there's a text color, everything inside should inherit.
-				*:not(.spectra-text-color-hover) {
+				// The hover colour reaches the headings too — see the resting rule
+				// above. A child with a hover colour of its own keeps it.
+				*:not(.spectra-has-text-color-hover):not(.spectra-text-color-hover) {
 					color: inherit;
 				}
 			}
 
-			// Variable based CSS - Background Color on Hover.
-			&.spectra-background-color-hover {
-				background: var(--spectra-background-color-hover) !important;
+			:where(.wp-block-spectra-tabs.spectra-has-background-color-hover-secondary, .wp-block-spectra-tabs.spectra-has-background-color-secondary) &,
+			&.spectra-has-background-color-hover {
+				background-color: var(--spectra-panel-background-color-hover, var(--spectra-panel-background-color)) !important;
 			}
 
-			// Variable based CSS - Background Gradient on Hover.
-			&.spectra-background-gradient-hover {
-				background: var(--spectra-background-gradient-hover) !important;
+			:where(.wp-block-spectra-tabs.spectra-has-background-gradient-hover-secondary, .wp-block-spectra-tabs.spectra-has-background-gradient-secondary) &,
+			&.spectra-has-background-gradient-hover {
+				background-image: var(--spectra-panel-background-gradient-hover, var(--spectra-panel-background-gradient)) !important;
 			}
 		}
 	}

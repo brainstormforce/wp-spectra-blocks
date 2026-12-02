@@ -115,7 +115,6 @@
 		"spectra/accordion/backgroundColorHover": "backgroundColorHover",
 		"spectra/accordion/backgroundColorSecondary": "backgroundColorSecondary",
 		"spectra/accordion/backgroundColorHoverSecondary": "backgroundColorHoverSecondary",
-		"spectra/accordion/backgroundGradient": "backgroundGradient",
 		"spectra/accordion/backgroundGradientHover": "backgroundGradientHover",
 		"spectra/accordion/backgroundGradientSecondary": "backgroundGradientSecondary",
 		"spectra/accordion/backgroundGradientHoverSecondary": "backgroundGradientHoverSecondary"

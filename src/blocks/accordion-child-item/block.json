@@ -78,7 +78,6 @@
 		"spectra/accordion/textColorHover",
 		"spectra/accordion/backgroundColor",
 		"spectra/accordion/backgroundColorHover",
-		"spectra/accordion/backgroundGradient",
 		"spectra/accordion/backgroundGradientHover"
 	],
 	"attributes": {

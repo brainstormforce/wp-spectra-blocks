@@ -71,61 +71,90 @@
 	// Dynamic styles - specificity (0,2,0) and higher.
 	&[class*="wp-block"] {
 
-		// Variable based CSS - Background Color.
+		/*
+		 * UNGATED, AND CHAINED BACK TO THE RESTING VALUE.
+		 *
+		 * These colours belong to `spectra/tabs`, which shows the only UI for
+		 * them and publishes them as context. This block resolved that context
+		 * and painted the winner INLINE, and inline outranks a stylesheet rule
+		 * of any specificity — so none of it could be per-device.
+		 *
+		 * `spectra/tabs` emits them as custom properties on its own element
+		 * now, and they arrive here by inheritance. The classes these rules
+		 * used to be gated on came from the inline paint, so they no longer
+		 * appear and a gated rule would never fire.
+		 *
+		 * Each state chains back to the state beneath it — active-hover to
+		 * active to rest — because an unset value has to mean "do not change".
+		 * A bare `var()` that resolves to nothing is invalid at computed-value
+		 * time and the property falls back to `unset`, which would clear the
+		 * resting colour rather than leave it alone.
+		 *
+		 * `background-color` and `background-image` replace the `background`
+		 * shorthand. Gated, only one of the colour and gradient rules could
+		 * ever apply; ungated, both do, and two shorthands would silently
+		 * overwrite each other.
+		 *
+		 * The `* { color: inherit; }` that rode along with each text rule is
+		 * dropped. It forced every descendant to follow the button, and the
+		 * exception it wanted was expressed through the very class the gate
+		 * used, so it cannot survive ungating. Descendants without a colour of
+		 * their own still inherit; the icon, which has its own rules below,
+		 * keeps them.
+		 *
+		 * ICON and BORDER colours stay gated on purpose. The icon classes are
+		 * applied to a descendant element by `controller.php`, not by the
+		 * wrapper, so they need handling of their own; and `border-color` has
+		 * no resting counterpart to chain to — it is not inherited, so an
+		 * ungated rule would resolve to `currentcolor` and clobber the border
+		 * colour core paints from block supports.
+		 */
+		// Gated on the tabs block having authored the colour, or this button's own inline paint.
+		:where(.wp-block-spectra-tabs.spectra-has-background-color) &,
 		&.spectra-background-color {
-			background: var(--spectra-background-color);
+			background-color: var(--spectra-background-color);
 		}
 
-		// Variable based CSS - Background Gradient Color.
+		:where(.wp-block-spectra-tabs.spectra-has-background-gradient) &,
 		&.spectra-background-gradient {
-			background: var(--spectra-background-gradient);
+			background-image: var(--spectra-background-gradient);
 		}
 
-		// Variable based CSS - Text Color.
-		// Note: Base text color is handled by WordPress natively via has-text-color class.
-		// This selector is kept for potential future use or manual overrides.
+		:where(.wp-block-spectra-tabs.spectra-has-text-color) &,
 		&.spectra-text-color {
 			color: var(--spectra-text-color);
-
-			// Ensure child elements inherit the color
-			* {
-				color: inherit;
-			}
 		}
 
-		// Dynamic icon fill color
-		.spectra-button__icon {
-
-			// Variable based CSS - Icon Color.
-			&.spectra-icon-color:not(.spectra-custom-svg) {
-				fill: var(--spectra-icon-color);
-			}
+		/*
+		 * ICON COLOUR, UNGATED AND CHAINED.
+		 *
+		 * These belong to `spectra/tabs`, which shows the only UI for them and
+		 * publishes them as context. This block resolved that context and
+		 * applied the classes below to a DESCENDANT element from
+		 * `controller.php` — not to the wrapper — which is why the icon set was
+		 * held back when the rest of the tab colours went per-device.
+		 *
+		 * With the values arriving as inherited custom properties, the classes
+		 * are gone and the rules read the properties directly.
+		 *
+		 * The two rules that used to say "an icon colour is set but no icon
+		 * HOVER colour, so follow the text hover colour" are gone with them.
+		 * They existed to express a fallback through selectors; a `var()` chain
+		 * says the same thing in one declaration, and says it for every state
+		 * rather than just hover.
+		 *
+		 * FontAwesome icons paint `fill` and custom SVGs paint `color`, so each
+		 * gets its own chain. `fill` ends at `currentcolor`, which is what the
+		 * static rule above already gives an uncoloured icon; `color` is
+		 * inherited, so an unset chain resolves to `unset` and inherits from the
+		 * button, exactly as it did when no class was applied.
+		 */
+		.spectra-button__icon:not(.spectra-custom-svg) {
+			fill: var(--spectra-icon-color, currentcolor);
 		}
 
-		// When icon color is set but NO icon hover color, FontAwesome icons should inherit text hover
-		&:hover .spectra-button__icon.spectra-icon-color:not(.spectra-icon-color-hover):not(.spectra-custom-svg),
-		&:focus .spectra-button__icon.spectra-icon-color:not(.spectra-icon-color-hover):not(.spectra-custom-svg) {
-			fill: var(--spectra-text-color-hover, var(--spectra-icon-color));
-		}
-
-		// Variable based CSS - Icon Color for custom SVGs.
-		&.spectra-icon-color {
-
-			svg.spectra-custom-svg {
-				color: var(--spectra-icon-color);
-			}
-		}
-
-		// When icon color is set but NO icon hover color, still inherit text hover on hover
-		&.spectra-icon-color:not(.spectra-icon-color-hover) {
-
-			&:hover,
-			&:focus {
-
-				svg.spectra-custom-svg {
-					color: var(--spectra-text-color-hover, var(--spectra-icon-color));
-				}
-			}
+		svg.spectra-custom-svg {
+			color: var(--spectra-icon-color);
 		}
 
 		// Border hover support.
@@ -142,81 +171,72 @@
 		// The active styling for this button
 		&.spectra-block-is-active {
 
-			// Variable based CSS - Background Color when this is the current tab.
-			&.spectra-background-color-active {
-				background: var(--spectra-background-color-active) !important;
+			// Gated on the author of the value: `.spectra-has-*` is placed by the
+			// responsive-controls extension on the block that set it (this block or
+			// its parent). Ungated, an unset carrier computes to `unset` and the
+			// `!important` would wipe whatever was there.
+			:where(.wp-block-spectra-tabs.spectra-has-background-color-active, .wp-block-spectra-tabs.spectra-has-background-color) &,
+			&.spectra-background-color-active,
+			&.spectra-background-color {
+				background-color: var(--spectra-background-color-active, var(--spectra-background-color)) !important;
 			}
 
-			// Variable based CSS - Background Gradient when this is the current tab.
-			&.spectra-background-gradient-active {
-				background: var(--spectra-background-gradient-active) !important;
+			:where(.wp-block-spectra-tabs.spectra-has-background-gradient-active, .wp-block-spectra-tabs.spectra-has-background-gradient) &,
+			&.spectra-background-gradient-active,
+			&.spectra-background-gradient {
+				background-image: var(--spectra-background-gradient-active, var(--spectra-background-gradient)) !important;
 			}
 
-			// Variable based CSS - Text Color when this is the current tab.
-			&.spectra-text-color-active {
-				color: var(--spectra-text-color-active) !important;
-
-				// Ensure child elements inherit the active color
-				* {
-					color: inherit;
-				}
+			:where(.wp-block-spectra-tabs.spectra-has-text-color-active, .wp-block-spectra-tabs.spectra-has-text-color) &,
+			&.spectra-text-color-active,
+			&.spectra-text-color {
+				color: var(--spectra-text-color-active, var(--spectra-text-color)) !important;
 			}
 
-			// Variable based CSS - Icon Color when this is the current tab by default.
-			.spectra-button__icon {
-
-				// Variable based CSS - Icon Color when this is the current tab when set.
-				&.spectra-icon-color-active:not(.spectra-custom-svg) {
-					fill: var(--spectra-icon-color-active, var(--spectra-text-color-active, currentColor)) !important;
-				}
+			// Icon colour for the current tab. Chains to the icon's resting
+			// colour, then to the static default, so an unset value does not
+			// clear the icon the way a bare `var()` would.
+			.spectra-button__icon:not(.spectra-custom-svg) {
+				fill: var(--spectra-icon-color-active, var(--spectra-text-color-active, var(--spectra-icon-color, currentcolor))) !important;
 			}
 
-			// Variable based CSS - Icon Color for custom SVGs when active.
-			&.spectra-icon-color-active {
-
-				svg.spectra-custom-svg {
-					color: var(--spectra-icon-color-active, var(--spectra-text-color-active, currentColor));
-				}
+			svg.spectra-custom-svg {
+				color: var(--spectra-icon-color-active, var(--spectra-text-color-active, var(--spectra-icon-color)));
 			}
 
 			// The hover styles for the active button.
 			&:hover,
 			&:focus-visible {
-				// Variable based CSS - Background Color when this is the current tab.
-				&.spectra-background-color-active-hover {
-					background: var(--spectra-background-color-active-hover) !important;
+
+				:where(.wp-block-spectra-tabs.spectra-has-background-color-active-hover, .wp-block-spectra-tabs.spectra-has-background-color-active, .wp-block-spectra-tabs.spectra-has-background-color) &,
+				&.spectra-background-color-active-hover,
+				&.spectra-background-color-active,
+				&.spectra-background-color {
+					background-color: var(--spectra-background-color-active-hover, var(--spectra-background-color-active, var(--spectra-background-color))) !important;
 				}
 
-				// Variable based CSS - Background Gradient when this is the current tab.
-				&.spectra-background-gradient-active-hover {
-					background: var(--spectra-background-gradient-active-hover) !important;
+				:where(.wp-block-spectra-tabs.spectra-has-background-gradient-active-hover, .wp-block-spectra-tabs.spectra-has-background-gradient-active, .wp-block-spectra-tabs.spectra-has-background-gradient) &,
+				&.spectra-background-gradient-active-hover,
+				&.spectra-background-gradient-active,
+				&.spectra-background-gradient {
+					background-image: var(--spectra-background-gradient-active-hover, var(--spectra-background-gradient-active, var(--spectra-background-gradient))) !important;
 				}
 
-				// Variable based CSS - Text Color when this is the current tab.
-				&.spectra-text-color-active-hover {
-					color: var(--spectra-text-color-active-hover) !important;
-
-					// Ensure child elements inherit the active hover color
-					* {
-						color: inherit;
-					}
+				:where(.wp-block-spectra-tabs.spectra-has-text-color-active-hover, .wp-block-spectra-tabs.spectra-has-text-color-active, .wp-block-spectra-tabs.spectra-has-text-color) &,
+				&.spectra-text-color-active-hover,
+				&.spectra-text-color-active,
+				&.spectra-text-color {
+					color: var(--spectra-text-color-active-hover, var(--spectra-text-color-active, var(--spectra-text-color))) !important;
 				}
 
-				// Variable based CSS - Icon Color when this is the current tab by default.
-				.spectra-button__icon {
-
-					// Variable based CSS - Icon Color when this is the current tab when set.
-					&.spectra-icon-color-active-hover:not(.spectra-custom-svg) {
-						fill: var(--spectra-icon-color-active-hover, var(--spectra-text-color-active-hover, currentColor)) !important;
-					}
+				// Hovering the current tab. Chains back through active, then
+				// rest, so each unset level falls through to the one beneath.
+				.spectra-button__icon:not(.spectra-custom-svg) {
+					fill: var(--spectra-icon-color-active-hover, var(--spectra-text-color-active-hover, var(--spectra-icon-color-active, var(--spectra-icon-color, currentcolor)))) !important;
 				}
 
-				// Variable based CSS - Icon Color for custom SVGs when active and hovered.
-				&.spectra-icon-color-active-hover {
-
-					svg.spectra-custom-svg {
-						color: var(--spectra-icon-color-active-hover, var(--spectra-text-color-active-hover, currentColor));
-					}
+				svg.spectra-custom-svg {
+					color: var(--spectra-icon-color-active-hover, var(--spectra-text-color-active-hover, var(--spectra-icon-color-active, var(--spectra-icon-color))));
 				}
 
 				// Variable based CSS - Border Color when this is the current tab and hovered.
@@ -229,41 +249,32 @@
 		// The hover styling for this button.
 		&:hover:not(.spectra-block-is-active) {
 
-			// Variable based CSS - Background Color on Focus.
-			&.spectra-background-color-hover {
-				background: var(--spectra-background-color-hover) !important;
+			:where(.wp-block-spectra-tabs.spectra-has-background-color-hover, .wp-block-spectra-tabs.spectra-has-background-color) &,
+			&.spectra-background-color-hover,
+			&.spectra-background-color {
+				background-color: var(--spectra-background-color-hover, var(--spectra-background-color)) !important;
 			}
 
-			// Variable based CSS - Background Gradient Color on Focus.
-			&.spectra-background-gradient-hover {
-				background: var(--spectra-background-gradient-hover) !important;
+			:where(.wp-block-spectra-tabs.spectra-has-background-gradient-hover, .wp-block-spectra-tabs.spectra-has-background-gradient) &,
+			&.spectra-background-gradient-hover,
+			&.spectra-background-gradient {
+				background-image: var(--spectra-background-gradient-hover, var(--spectra-background-gradient)) !important;
 			}
 
-			// Variable based CSS - Text Color on Focus.
-			&.spectra-text-color-hover {
-				color: var(--spectra-text-color-hover) !important;
-
-				// Ensure child elements inherit the hover color
-				* {
-					color: inherit;
-				}
+			:where(.wp-block-spectra-tabs.spectra-has-text-color-hover, .wp-block-spectra-tabs.spectra-has-text-color) &,
+			&.spectra-text-color-hover,
+			&.spectra-text-color {
+				color: var(--spectra-text-color-hover, var(--spectra-text-color)) !important;
 			}
 
-			// Variable based CSS - Icon Color on Focus and Hover by default
-			.spectra-button__icon {
-
-				// Variable based CSS - Icon Color on Focus and hover if set.
-				&.spectra-icon-color-hover:not(.spectra-custom-svg) {
-					fill: var(--spectra-icon-color-hover, var(--spectra-text-color-hover, currentColor)) !important;
-				}
+			// Hovering a tab that is not current. Chains to the icon's resting
+			// colour, which is what the two removed selector rules expressed.
+			.spectra-button__icon:not(.spectra-custom-svg) {
+				fill: var(--spectra-icon-color-hover, var(--spectra-text-color-hover, var(--spectra-icon-color, currentcolor))) !important;
 			}
 
-			// Variable based CSS - Icon Color for custom SVGs on hover.
-			&.spectra-icon-color-hover {
-
-				svg.spectra-custom-svg {
-					color: var(--spectra-icon-color-hover, var(--spectra-text-color-hover, currentColor));
-				}
+			svg.spectra-custom-svg {
+				color: var(--spectra-icon-color-hover, var(--spectra-text-color-hover, var(--spectra-icon-color)));
 			}
 
 		}
