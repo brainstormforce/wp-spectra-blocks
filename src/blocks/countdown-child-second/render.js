@@ -9,6 +9,7 @@ import { __ } from '@wordpress/i18n';
  * Internal dependencies.
  */
 import { spectraClassNames } from '@spectra-helpers';
+import { innerBlockTemplateProps } from '@spectra-helpers/inner-block-template';
 import { useCountdownStyles } from '../countdown/use-countdown-styles';
 import {
 	colourVarStyles,
@@ -52,7 +53,7 @@ const Render = ( props ) => {
 	} );
 
 	const innerBlocksProps = useInnerBlocksProps( blockProps, {
-		template: TEMPLATE,
+		...innerBlockTemplateProps( TEMPLATE ),
 	} );
 
 	// Context for number and label inner blocks.

@@ -174,7 +174,7 @@ if ( 'none' !== $pagination_type && 'carousel' !== $layout_type ) {
 		data-swiper="<?php echo esc_attr( wp_json_encode( $swiper_config ) ); ?>"
 	<?php endif; ?>
 	<?php if ( 'infinite' === $pagination_type ) : ?>
-		data-wp-init--infinite-scroll="callbacks.initInfiniteScroll"
+		data-wp-init---infinite-scroll="callbacks.initInfiniteScroll"
 	<?php endif; ?>
 >
 	<?php HtmlSanitizer::render( $content ); ?>

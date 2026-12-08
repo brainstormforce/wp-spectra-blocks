@@ -13,6 +13,7 @@ import { createBlock } from '@wordpress/blocks';
  * Internal dependencies.
  */
 import { spectraClassNames } from '@spectra-helpers';
+import { innerBlockTemplateProps } from '@spectra-helpers/inner-block-template';
 import { useCountdownStyles } from './use-countdown-styles';
 import TEMPLATE from './template';
 import { areTimesEqual, calculateRemainingTime, formatDateForPicker } from '@spectra-helpers/countdown';
@@ -363,7 +364,7 @@ const Render = ( props ) => {
 
 	// Use the inner blocks props.
 	const innerBlocksProps = useInnerBlocksProps( blockProps, {
-		template: TEMPLATE,
+		...innerBlockTemplateProps( TEMPLATE ),
 		renderAppender: false,
 	} );
 

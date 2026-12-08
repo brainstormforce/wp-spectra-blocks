@@ -11,34 +11,13 @@
  * WordPress dependencies
  */
 import { useInnerBlocksProps, useBlockProps } from '@wordpress/block-editor';
-import { __ } from '@wordpress/i18n';
 
 /**
  * Internal dependencies
  */
 import RenderBlockPreview from '@spectra-components/render-block-preview';
-
-/**
- * Default template for the no results block.
- */
-const TEMPLATE = [
-	[
-		'spectra/content',
-		{
-			tagName: 'p',
-			placeholder: __(
-				'Add text or blocks that will display when a query returns no results.',
-				'spectra-blocks'
-			),
-			text: __( 'No results found.', 'spectra-blocks' ),
-			style: {
-				typography: {
-					textAlign: 'center',
-				},
-			},
-		},
-	],
-];
+import { innerBlockTemplateProps } from '@spectra-helpers/inner-block-template';
+import TEMPLATE from './template';
 
 /**
  * Edit component for the Post No Results block.
@@ -52,7 +31,7 @@ const Edit = ( props ) => {
 
 	const blockProps = useBlockProps();
 	const innerBlocksProps = useInnerBlocksProps( blockProps, {
-		template: TEMPLATE,
+		...innerBlockTemplateProps( TEMPLATE ),
 	} );
 
 	if ( isPreview ) {

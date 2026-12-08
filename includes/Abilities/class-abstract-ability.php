@@ -268,6 +268,41 @@ abstract class AbstractAbility {
 	}
 
 	/**
+	 * Keep the requested post types that the current user may search.
+	 *
+	 * A post type qualifies when it is registered, shown in the REST API, and the
+	 * user could read a published post of that type. Abilities that return posts
+	 * must still check `read_post` on every post, because drafts, pending,
+	 * scheduled and private posts need more than that.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param mixed[] $post_types Requested post type slugs.
+	 * @return string[] Post type slugs that may be searched.
+	 */
+	protected function get_searchable_post_types( array $post_types ): array {
+		$searchable = array();
+
+		foreach ( $post_types as $post_type ) {
+			$object = is_string( $post_type ) ? get_post_type_object( $post_type ) : null;
+
+			if ( ! $object instanceof \WP_Post_Type || empty( $object->show_in_rest ) ) {
+				continue;
+			}
+
+			// Same check map_meta_cap() makes for a published post: the type's `read`
+			// cap, or its `read_post` cap when the type does not map meta caps.
+			$read_cap = $object->map_meta_cap ? $object->cap->read : $object->cap->read_post;
+
+			if ( current_user_can( $read_cap ) ) {
+				$searchable[] = $object->name;
+			}
+		}
+
+		return array_values( array_unique( $searchable ) );
+	}
+
+	/**
 	 * Insert block markup into an existing post.
 	 *
 	 * @since 1.0.0

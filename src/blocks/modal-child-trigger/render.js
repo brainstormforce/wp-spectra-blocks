@@ -8,7 +8,9 @@ import { memo } from '@wordpress/element';
  * Internal dependencies.
  */
 import { spectraClassNames } from '@spectra-helpers';
+import { innerBlockTemplateProps } from '@spectra-helpers/inner-block-template';
 import { useSpectraStyles } from '@spectra-hooks';
+import TEMPLATE from './template';
 
 /**
  * The Editor Block render.
@@ -54,12 +56,8 @@ const Render = ( props ) => {
 	// Configure props for inner blocks with allowed types and a locked template.
 	const innerBlocksProps = useInnerBlocksProps( blockProps, {
 		allowedBlocks: ['spectra/modal-child-button', 'spectra/modal-child-icon', 'spectra/modal-child-content'],
-		template: [
-			['spectra/modal-child-button'],
-			['spectra/modal-child-icon'],
-			['spectra/modal-child-content'],
-		],
 		templateLock: 'all',
+		...innerBlockTemplateProps( TEMPLATE ),
 	} );
 
 	return (

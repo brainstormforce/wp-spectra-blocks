@@ -10,6 +10,7 @@ import { createBlock } from '@wordpress/blocks';
  * Internal dependencies
  */
 import { spectraClassNames } from '@spectra-helpers';
+import { innerBlockTemplateProps } from '@spectra-helpers/inner-block-template';
 import { useSpectraStyles, buildSpectraStyles } from '@spectra-hooks';
 import { colourVarStyles, getResponsivePreviewCss } from '@spectra-helpers/responsive-preview';
 
@@ -359,9 +360,8 @@ const Render = ( props ) => {
 			blockProps,
 			{
 				directInsert: false,
-				template: TEMPLATE,
+				...innerBlockTemplateProps( TEMPLATE, { templateInsertUpdatesSelection: false } ),
 				templateLock: false,
-				templateInsertUpdatesSelection: false,
 				__experimentalCaptureToolbars: true,
 			} 
 		);
@@ -465,9 +465,8 @@ const Render = ( props ) => {
 			blockProps,
 			{
 				directInsert: false,
-				template: TEMPLATE,
+				...innerBlockTemplateProps( TEMPLATE, { templateInsertUpdatesSelection: false } ),
 				templateLock: false,
-				templateInsertUpdatesSelection: false,
 				__experimentalCaptureToolbars: true,
 			} 
 		);
@@ -486,11 +485,10 @@ const Render = ( props ) => {
 		blockProps,
 		{
 			directInsert: false,
-			template: TEMPLATE,
+			...innerBlockTemplateProps( TEMPLATE, { templateInsertUpdatesSelection: false } ),
 			templateLock: false,
-			templateInsertUpdatesSelection: false,
 			__experimentalCaptureToolbars: true,
-		} 
+		}
 	);
 
 	return (

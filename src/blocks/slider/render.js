@@ -10,6 +10,8 @@ import { memo, useEffect, useRef, } from '@wordpress/element';
  */
 import RenderSVG from '@spectra-helpers/render-svg';
 import { spectraClassNames } from '@spectra-helpers';
+import { innerBlockTemplateProps } from '@spectra-helpers/inner-block-template';
+import TEMPLATE from './template';
 import { useSpectraStyles, buildSpectraStyles } from '@spectra-hooks';
 import { getBackgroundImageStyles, VideoBackground } from '@spectra-helpers/background';
 import { getAdvancedGradientValue } from '@spectra-helpers/get-advanced-gradient-value';
@@ -775,10 +777,9 @@ const Render = memo( ( props ) => {
 		},
 		{
 			allowedBlocks: ALLOWED_BLOCKS,
-			template: [ [ 'spectra/slider-child' ], [ 'spectra/slider-child' ], [ 'spectra/slider-child' ] ],
 			renderAppender: false,
 			orientation: 'horizontal',
-			templateInsertUpdatesSelection: false,
+			...innerBlockTemplateProps( TEMPLATE, { templateInsertUpdatesSelection: false } ),
 		}
 	);
 

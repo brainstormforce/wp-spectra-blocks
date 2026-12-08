@@ -159,21 +159,49 @@ class SearchPostContent extends AbstractAbility {
 		}
 
 		$keyword    = sanitize_text_field( $params['keyword'] );
-		$post_types = ! empty( $params['post_type'] ) ? array_map( 'sanitize_text_field', (array) $params['post_type'] ) : array( 'post', 'page' );
+		$post_types = $this->get_searchable_post_types( ! empty( $params['post_type'] ) ? (array) $params['post_type'] : array( 'post', 'page' ) );
 		$limit      = ! empty( $params['limit'] ) ? min( absint( $params['limit'] ), 100 ) : 20;
 
-		$query = new WP_Query(
-			array(
-				's'              => $keyword,
-				'post_type'      => $post_types,
-				'post_status'    => 'publish',
-				'posts_per_page' => $limit,
-				'orderby'        => 'relevance',
-			)
+		if ( empty( $post_types ) ) {
+			return array(
+				'posts'       => array(),
+				'total'       => 0,
+				'total_found' => 0,
+			);
+		}
+
+		$query_args = array(
+			's'              => $keyword,
+			'post_type'      => $post_types,
+			'post_status'    => 'publish',
+			'posts_per_page' => $limit,
+			'orderby'        => 'relevance',
 		);
+
+		// WP_Query hides password-protected posts only from logged-out visitors. Leave
+		// them out unless the user can edit others' posts in every searched type, so a
+		// match or an excerpt never reveals protected content.
+		foreach ( $post_types as $post_type ) {
+			$post_type_object = get_post_type_object( $post_type );
+
+			if ( ! $post_type_object || ! current_user_can( $post_type_object->cap->edit_others_posts ) ) {
+				$query_args['has_password'] = false;
+				break;
+			}
+		}
+
+		$query = new WP_Query( $query_args );
 
 		$posts = array();
 		foreach ( $query->posts as $post ) {
+			if ( ! $post instanceof \WP_Post || ! current_user_can( 'read_post', $post->ID ) ) {
+				continue;
+			}
+
+			if ( '' !== $post->post_password && ! current_user_can( 'edit_post', $post->ID ) ) {
+				continue;
+			}
+
 			$content = wp_strip_all_tags( $post->post_content );
 			$pos     = stripos( $content, $keyword );
 			$excerpt = '';

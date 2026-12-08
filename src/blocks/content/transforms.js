@@ -6,13 +6,16 @@ import { createBlock } from '@wordpress/blocks';
 /**
  * Transforms for the Content block.
  *
- * Note: The following properties are NOT transferred to core blocks as they don't support them natively:
- * - Text Shadow properties (textShadowColor, textShadowBlur, etc.)
+ * Note: The following Spectra-specific properties are NOT transferred to core blocks as they don't support them natively:
+ * - Spectra Text Shadow properties (textShadowColor, textShadowBlur, etc.)
  * - Box Shadow properties (border.shadow)
  * - Hover properties (textColorHover, backgroundColorHover, etc.)
  *
  * Animation properties ARE transferred as they are supported via the Spectra Animation Extension.
  * Typography and border properties are also transferred as they are supported by core blocks.
+ * Core's own text shadow (the `textShadow` preset attribute and `style.typography.textShadow`
+ * custom value added in WP 7.2) IS carried over FROM core blocks, as the Content block declares
+ * the `typography.textShadow` support.
  * These properties are preserved when transforming FROM core blocks TO Spectra Content blocks.
  */
 const transforms = {
@@ -27,9 +30,10 @@ const transforms = {
 				fontFamily,
 				fontWeight,
 				fontStyle,
-				style, 
-				textColor, 
-				backgroundColor, 
+				style,
+				textShadow,
+				textColor,
+				backgroundColor,
 				borderColor,
 				backgroundGradient,
 				dropCap,
@@ -63,6 +67,12 @@ const transforms = {
 					backgroundGradient,
 					borderColor,
 				};
+
+				// Carry over core's text shadow preset (WP 7.2+). The custom
+				// style.typography.textShadow is already preserved via ...style above.
+				if ( textShadow !== undefined ) {
+					transformedAttributes.textShadow = textShadow;
+				}
 
 				// Add animation attributes if they exist.
 				if ( spectraAnimationType ) {
@@ -100,9 +110,10 @@ const transforms = {
 				fontFamily,
 				fontWeight,
 				fontStyle,
-				style, 
-				textColor, 
-				backgroundColor, 
+				style,
+				textShadow,
+				textColor,
+				backgroundColor,
 				borderColor,
 				backgroundGradient,
 				spectraAnimationType,
@@ -135,6 +146,12 @@ const transforms = {
 					backgroundGradient,
 					borderColor,
 				};
+
+				// Carry over core's text shadow preset (WP 7.2+). The custom
+				// style.typography.textShadow is already preserved via ...style above.
+				if ( textShadow !== undefined ) {
+					transformedAttributes.textShadow = textShadow;
+				}
 
 				// Add animation attributes if they exist.
 				if ( spectraAnimationType ) {

@@ -1126,26 +1126,6 @@ parameters:
 			path: includes/Abilities/class-remove-sticky.php
 
 		-
-			message: "#^Cannot access property \\$ID on int\\|WP_Post\\.$#"
-			count: 2
-			path: includes/Abilities/class-search-post-content.php
-
-		-
-			message: "#^Cannot access property \\$post_content on int\\|WP_Post\\.$#"
-			count: 1
-			path: includes/Abilities/class-search-post-content.php
-
-		-
-			message: "#^Cannot access property \\$post_title on int\\|WP_Post\\.$#"
-			count: 1
-			path: includes/Abilities/class-search-post-content.php
-
-		-
-			message: "#^Cannot access property \\$post_type on int\\|WP_Post\\.$#"
-			count: 1
-			path: includes/Abilities/class-search-post-content.php
-
-		-
 			message: "#^Method SpectraBlocks\\\\Abilities\\\\SearchPostContent\\:\\:execute\\(\\) has parameter \\$params with no value type specified in iterable type array\\.$#"
 			count: 1
 			path: includes/Abilities/class-search-post-content.php

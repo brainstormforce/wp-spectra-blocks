@@ -537,7 +537,7 @@ class ResponsiveControls {
 	 * @var string
 	 * @since 1.0.0
 	 */
-	const CSS_GENERATOR_VERSION = '48';
+	const CSS_GENERATOR_VERSION = '49';
 
 	/**
 	 * Add inline responsive CSS only once per request.
@@ -3791,8 +3791,8 @@ class ResponsiveControls {
 
 		// Common alignment styles for flow and constrained layouts.
 		$alignment_styles = "
-			{$selector} > .alignleft { float: left; margin-inline-start: 0; margin-inline-end: 2em; }
-			{$selector} > .alignright { float: right; margin-inline-start: 2em; margin-inline-end: 0; }
+			{$selector} > .alignleft { float: left; margin-left: 0; margin-right: 2em; }
+			{$selector} > .alignright { float: right; margin-left: 2em; margin-right: 0; }
 			{$selector} > .aligncenter { margin-left: auto !important; margin-right: auto !important; }
 		";
 

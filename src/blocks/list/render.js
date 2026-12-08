@@ -12,6 +12,7 @@ import { useCallback } from '@wordpress/element';
  * Internal dependencies
  */
 import { spectraClassNames } from '@spectra-helpers';
+import { innerBlockTemplateProps } from '@spectra-helpers/inner-block-template';
 import { useSpectraStyles } from '@spectra-hooks';
 import {
 	colourVarStyles,
@@ -19,6 +20,7 @@ import {
 } from '@spectra-helpers/responsive-preview';
 import { helperIcons } from '../../helpers/block-icons';
 import { hasIconSetting } from './icon-setting';
+import TEMPLATE from './template';
 
 /**
  * Hook for outdenting a list.
@@ -139,8 +141,6 @@ const Render = ( props ) => {
 		...( isConverted ? { attributesToCopy: [ 'className', 'spectraGSClasses', 'layout' ] } : {} ),
 	};
 
-	const TEMPLATE = [ [ 'spectra/list-child-item' ] ];
-
 	// Configuration for the useSpectraStyles hook.
 	const config = [
 		{ key: 'textColor', class: 'spectra-text-color', value: textColor },
@@ -191,9 +191,8 @@ const Render = ( props ) => {
 	const innerBlocksProps = useInnerBlocksProps( blockProps, {
 		defaultBlock: DEFAULT_BLOCK,
 		directInsert: true,
-		template: TEMPLATE,
 		templateLock: false,
-		templateInsertUpdatesSelection: true,
+		...innerBlockTemplateProps( TEMPLATE, { templateInsertUpdatesSelection: true } ),
 		__experimentalCaptureToolbars: true,
 	} );
 

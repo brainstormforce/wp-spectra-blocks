@@ -163,30 +163,57 @@ class SearchPostsByBlock extends AbstractAbility {
 			$block_name = 'spectra/' . $block_name;
 		}
 
-		$post_types = ! empty( $params['post_type'] ) ? array_map( 'sanitize_text_field', (array) $params['post_type'] ) : array( 'post', 'page' );
+		$post_types = $this->get_searchable_post_types( ! empty( $params['post_type'] ) ? (array) $params['post_type'] : array( 'post', 'page' ) );
 		$limit      = ! empty( $params['limit'] ) ? min( absint( $params['limit'] ), 100 ) : 20;
+
+		if ( empty( $post_types ) ) {
+			return array(
+				'posts' => array(),
+				'total' => 0,
+			);
+		}
 
 		// Search for the block comment in post_content.
 		global $wpdb;
 
-		$search_term            = $wpdb->esc_like( 'wp:' . $block_name ) . '%';
-		$post_type_placeholders = implode( ',', array_fill( 0, count( $post_types ), '%s' ) );
+		$search_term  = $wpdb->esc_like( 'wp:' . $block_name ) . '%';
+		$type_clauses = array();
+		$query_args   = array( '%<!-- ' . $search_term );
+
+		// Fetch only rows the user may see: every status in post types where they can
+		// edit others' posts, otherwise published posts plus their own. The read_post
+		// check below has the final say on each row.
+		foreach ( $post_types as $post_type ) {
+			$post_type_object = get_post_type_object( $post_type );
+
+			if ( $post_type_object && current_user_can( $post_type_object->cap->edit_others_posts ) ) {
+				$type_clauses[] = "( post_type = %s AND post_status IN ( 'publish', 'draft', 'pending', 'private', 'future' ) )";
+				$query_args[]   = $post_type;
+			} else {
+				$type_clauses[] = "( post_type = %s AND ( post_status = 'publish' OR ( post_author = %d AND post_status IN ( 'draft', 'pending', 'private', 'future' ) ) ) )";
+				$query_args[]   = $post_type;
+				$query_args[]   = get_current_user_id();
+			}
+		}
+
+		$query_args[] = $limit;
+		$type_where   = implode( ' OR ', $type_clauses );
 
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 		$results = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT ID, post_title, post_type FROM {$wpdb->posts} WHERE post_content LIKE %s AND post_type IN ({$post_type_placeholders}) AND post_status IN ( 'publish', 'draft', 'pending', 'private', 'future' ) ORDER BY post_date DESC LIMIT %d",
-				array_merge(
-					array( '%<!-- ' . $search_term ),
-					$post_types,
-					array( $limit )
-				)
+				"SELECT ID, post_title, post_type FROM {$wpdb->posts} WHERE post_content LIKE %s AND ( {$type_where} ) ORDER BY post_date DESC LIMIT %d",
+				$query_args
 			)
 		);
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 
 		$posts = array();
 		foreach ( $results as $row ) {
+			if ( ! current_user_can( 'read_post', (int) $row->ID ) ) {
+				continue;
+			}
+
 			$posts[] = array(
 				'id'    => (int) $row->ID,
 				'title' => $row->post_title,
