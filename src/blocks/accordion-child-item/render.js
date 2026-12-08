@@ -9,6 +9,7 @@ import { useSelect } from '@wordpress/data';
  * Internal dependencies.
  */
 import { spectraClassNames } from '@spectra-helpers';
+import { innerBlockTemplateProps } from '@spectra-helpers/inner-block-template';
 import { useSpectraStyles } from '@spectra-hooks';
 import {
 	colourVarStyles,
@@ -18,6 +19,7 @@ import {
 	HEADER_COLOUR_VARS_SECONDARY,
 	ITEM_HOVER_VARS,
 } from '@spectra-helpers/nested-colour-carriers';
+import TEMPLATE from './template';
 
 /**
  * Allowed blocks.
@@ -167,40 +169,7 @@ const Render = ( props ) => {
 			{ responsivePreviewCss && <style>{ responsivePreviewCss }</style> }
 			<InnerBlocks
 				allowedBlocks={ allowedBlocks }
-				template={ [
-					[
-						'spectra/accordion-child-header',
-						{
-							style: {
-								spacing: {
-									padding: {
-										top: 'var:preset|spacing|20',
-										right: 'var:preset|spacing|20',
-										bottom: 'var:preset|spacing|20',
-										left: 'var:preset|spacing|20',
-									},
-									blockGap: 'var:preset|spacing|20',
-								},
-							},
-						},
-					],
-					[
-						'spectra/accordion-child-details',
-						{
-							style: {
-								spacing: {
-									padding: {
-										top: 'var:preset|spacing|20',
-										right: 'var:preset|spacing|20',
-										bottom: 'var:preset|spacing|20',
-										left: 'var:preset|spacing|20',
-									},
-									blockGap: 'var:preset|spacing|20',
-								},
-							},
-						},
-					],
-				] }
+				{ ...innerBlockTemplateProps( TEMPLATE ) }
 				renderAppender={ hasChildBlocks ? undefined : InnerBlocks.ButtonBlockAppender }
 			/>
 		</div>

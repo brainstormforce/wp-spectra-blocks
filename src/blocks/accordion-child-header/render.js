@@ -14,6 +14,7 @@ import { useSelect } from '@wordpress/data';
  * Internal dependencies.
  */
 import { spectraClassNames } from '@spectra-helpers';
+import { innerBlockTemplateProps } from '@spectra-helpers/inner-block-template';
 import { useSpectraStyles } from '@spectra-hooks';
 import {
 	colourVarStyles,
@@ -130,8 +131,8 @@ const Render = ( props ) => {
 		<div { ...blockProps }>
 			{ responsivePreviewCss && <style>{ responsivePreviewCss }</style> }
 			<InnerBlocks
-				template={ headerTemplate }
 				orientation="horizontal"
+				{ ...innerBlockTemplateProps( headerTemplate ) }
 				renderAppender={ hasChildBlocks ? undefined : InnerBlocks.ButtonBlockAppender }
 			/>
 		</div>

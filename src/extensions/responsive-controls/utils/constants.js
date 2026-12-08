@@ -311,17 +311,25 @@ export const coreResponsiveEditingAvailable = () => {
  * Whether core's "Responsive styles" view option is currently ON.
  *
  * The state itself lives in the block-editor store behind core's private API,
- * but core's View dropdown renders it: the wrapper carries
- * `is-responsive-editing` while the option is enabled
- * (`editor-preview-dropdown` in core's PreviewDropdown). Reading that class is
- * public, needs no menu interaction, and stays correct when the user toggles
- * the option themselves.
+ * but core's View dropdown renders it. WP 7.2 moved the `is-responsive-editing`
+ * flag onto the dropdown's toggle button (`editor-preview-dropdown__toggle`) and
+ * also added a `editor-viewport-status__responsive-styles` status label; WP 7.1
+ * carried it on the `editor-preview-dropdown` wrapper. Reading any of these
+ * classes is public, needs no menu interaction, and stays correct when the user
+ * toggles the option themselves. All three appear only on a non-desktop viewport
+ * (Tablet/Mobile), which is exactly where the responsive hint is shown.
  *
  * @since 1.0.7
  * @return {boolean} True while per-viewport editing is active.
  */
 export const coreResponsiveEditingActive = () =>
-	Boolean( document.querySelector( '.editor-preview-dropdown.is-responsive-editing' ) );
+	Boolean(
+		// WP 7.2+ (toggle button carries the flag, plus the viewport status label).
+		document.querySelector( '.editor-preview-dropdown__toggle.is-responsive-editing' ) ||
+			document.querySelector( '.editor-viewport-status__responsive-styles' ) ||
+			// WP 7.1 fallback (flag on the dropdown wrapper).
+			document.querySelector( '.editor-preview-dropdown.is-responsive-editing' )
+	);
 
 export const MUTUALLY_EXCLUSIVE_ATTR_PAIRS = [
 	[ 'fontSize', 'style.typography.fontSize' ],

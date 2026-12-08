@@ -6,13 +6,14 @@ import {
 	useInnerBlocksProps,
 } from '@wordpress/block-editor';
 import { memo } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
 
 /**
  * Internal dependencies.
  */
 import { spectraClassNames } from '@spectra-helpers';
+import { innerBlockTemplateProps } from '@spectra-helpers/inner-block-template';
 import { useSpectraStyles } from '@spectra-hooks';
+import TEMPLATE from './template';
 
 /**
  * The Editor Block render.
@@ -47,7 +48,7 @@ const Render = ( props ) => {
 
 	const innerBlocksProps = useInnerBlocksProps( blockProps, {
 		allowedBlocks: ['spectra/button'],
-		template: [['spectra/button', { Placeholder: __( 'Add Text…', 'spectra-blocks' ) }]],
+		...innerBlockTemplateProps( TEMPLATE ),
 	} );
 
 	return <div {...innerBlocksProps} />;

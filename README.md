@@ -2,9 +2,9 @@
 **Contributors:** [brainstormforce](https://profiles.wordpress.org/brainstormforce/)  
 **Tags:** ai website builder, gutenberg blocks, page builder, block editor, website builder  
 **Requires at least:** 6.6  
-**Tested up to:** 7.1  
+**Tested up to:** 7.2  
 **Requires PHP:** 8.1  
-**Stable tag:** 1.0.17  
+**Stable tag:** 1.0.18  
 **License:** GPL-2.0-or-later  
 **License URI:** https://www.gnu.org/licenses/gpl-2.0.html  
 
@@ -220,9 +220,9 @@ No. Rebuilding a page's content doesn't change its URL, so your links and rankin
 
 Nothing's been removed - Spectra Legacy still has them, and your existing Legacy pages keep working as long as it's active. In Spectra Blocks, layouts like testimonials or info boxes are built by combining the Container block with core blocks like Image, Heading, and Paragraph, or by starting from a ready-made pattern in the Design Library.
 
-### How do I report a security issue? ###
+### Where do I report security bugs found in this plugin? ###
 
-Please report security issues responsibly through our security disclosure process rather than posting them publicly. Details are available on the plugin's support page.
+Please report security bugs found in the source code of the Spectra Blocks plugin through the [Patchstack Vulnerability Disclosure Program](https://patchstack.com/database/vdp/886f3f1a-e474-4fbe-8ea4-fa85c40a0ccf). The Patchstack team will assist you with verification, CVE assignment, and notify the developers of this plugin.
 
 ## Source Code ##
 
@@ -342,6 +342,9 @@ Service URL: https://wpspectra.com/whats-new/feed/
 [Terms of Service](https://www.brainstormforce.com/terms-and-conditions/) | [Privacy Policy](https://wpspectra.com/privacy-policy/)
 
 ## Changelog ##
+
+### 1.0.18 - Tuesday, 8th December 2026 ###
+* Improvement: Added compatibility with WordPress v7.2.
 
 ### 1.0.17 - Wednesday, 2nd December 2026 ###
 * Fix: Slider now respects the "reduce motion" setting — autoplay no longer starts under reduced motion or when focus leaves the slider, and stays stopped once a visitor interacts with it.

@@ -17,8 +17,8 @@ use SpectraBlocks\Helpers\HtmlSanitizer;
 		data-wp-init="spectra/accordion::callbacks.initOpenByDefault"
 	<?php endif; ?>
 	data-wp-class--is-active="spectra/accordion::context.isExpanded"
-	data-wp-watch--toggle="spectra/accordion::callbacks.isToggled"
-	data-wp-watch--animate="spectra/accordion::callbacks.isAnimated"
+	data-wp-watch---toggle="spectra/accordion::callbacks.isToggled"
+	data-wp-watch---animate="spectra/accordion::callbacks.isAnimated"
 >
 	<?php HtmlSanitizer::render( $content ); ?>
 </div>

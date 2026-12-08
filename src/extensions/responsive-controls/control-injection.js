@@ -70,6 +70,7 @@ const RESPONSIVE_CONTROLS_PANELS = Object.freeze( [
 	'Typography',
 	'Border & Shadow',
 	'Border',
+	'Borders', // WP 7.2 renamed the core "Border" panel to "Borders".
 	'Shadow',
 	'Layout',
 	'Background',
@@ -83,6 +84,31 @@ const RESPONSIVE_CONTROLS_PANELS = Object.freeze( [
 	'Carousel Layout',
 	'Grid Layout',
 	'Separator Layout',
+] );
+
+/**
+ * Stable, translation-independent class fragments for the core block-support
+ * ToolsPanels that should receive the device switcher.
+ *
+ * WordPress renames and localises the visible panel headings between versions —
+ * e.g. 7.2 renamed "Border" to "Borders" — which breaks heading-text matching
+ * (including on non-English sites). The `${group}-block-support-panel` class
+ * (where `group` is the InspectorControls group slug) stays constant, so it is
+ * the reliable identifier. This mirrors the core-support entries of
+ * RESPONSIVE_CONTROLS_PANELS and intentionally excludes Color.
+ *
+ * Note: core has no separate `shadow` group — the box-shadow control renders in
+ * the `border` group, so it is already covered by `border-block-support-panel`.
+ *
+ * @type {string[]}
+ */
+const RESPONSIVE_CORE_SUPPORT_PANEL_CLASSES = Object.freeze( [
+	'typography-block-support-panel',
+	'border-block-support-panel',
+	'dimensions-block-support-panel',
+	'spacing-block-support-panel',
+	'background-block-support-panel',
+	'layout-block-support-panel',
 ] );
 
 /**
@@ -1122,8 +1148,15 @@ class ControlInjectionManager {
 			return false;
 		}
 
-		// Special handling for container Border panel - exclude Border Hover control (translation-aware).
-		if ( currentBlock.name === 'spectra/container' && this.isPanelTitleMatch( panelTitle, 'Border' ) ) {
+		// Special handling for container Border panel - exclude Border Hover control.
+		// Identify the panel by its stable `border-block-support-panel` class so the
+		// exclusion still applies after the WP 7.2 "Border" -> "Borders" rename and on
+		// translated sites; keep the text match as a fallback.
+		const isBorderPanel =
+			( panel.classList && panel.classList.contains( 'border-block-support-panel' ) ) ||
+			this.isPanelTitleMatch( panelTitle, 'Border' ) ||
+			this.isPanelTitleMatch( panelTitle, 'Borders' );
+		if ( currentBlock.name === 'spectra/container' && isBorderPanel ) {
 			const containerExclusions = [ 'Border Hover', 'Enable Border Hover' ];
 			const isExcluded = containerExclusions.some( ( excludedControl ) => {
 				// Check English version.
@@ -1225,6 +1258,13 @@ class ControlInjectionManager {
 	 * @return {boolean} True if panel should have responsive controls.
 	 */
 	panelHasResponsiveControls( panel, selectedBlock = null ) {
+		// Prefer the stable core block-support panel class: it survives the
+		// WP 7.2 "Border" -> "Borders" rename and translated headings, neither
+		// of which the text match below handles reliably.
+		if ( this.panelIsCoreSupportResponsive( panel ) ) {
+			return true;
+		}
+
 		const panelTitle = this.getPanelTitle( panel );
 
 		// Check standard responsive panels - match both English and translated names.
@@ -1284,6 +1324,26 @@ class ControlInjectionManager {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Whether the panel is one of the core block-support ToolsPanels that should
+	 * get the device switcher, matched by its stable `*-block-support-panel`
+	 * class rather than its (renamed/translated) heading text.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param {HTMLElement} panel - The panel element to check.
+	 * @return {boolean} True if the panel is an enhanced core-support panel.
+	 */
+	panelIsCoreSupportResponsive( panel ) {
+		if ( ! panel || ! panel.classList ) {
+			return false;
+		}
+
+		return RESPONSIVE_CORE_SUPPORT_PANEL_CLASSES.some( ( className ) =>
+			panel.classList.contains( className )
+		);
 	}
 
 	/**

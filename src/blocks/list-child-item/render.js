@@ -2,6 +2,7 @@
  * WordPress dependencies
  */
 import { useBlockProps, InnerBlocks, useInnerBlocksProps, store as blockEditorStore } from '@wordpress/block-editor';
+import { createBlock } from '@wordpress/blocks';
 import { useSelect, useDispatch } from '@wordpress/data';
 import { useEffect } from '@wordpress/element';
 
@@ -9,6 +10,7 @@ import { useEffect } from '@wordpress/element';
  * Internal dependencies
  */
 import { spectraClassNames } from '@spectra-helpers';
+import { innerBlockTemplateProps, coreSupportsBlockTypeTemplate } from '@spectra-helpers/inner-block-template';
 import { useSpectraStyles } from '@spectra-hooks';
 import {
         colourVarStyles,
@@ -22,6 +24,14 @@ import {
  * @since 1.0.16
  */
 const CONVERTED_CONTAINER_MARKERS = 'spectra-no-padding spectra-no-width spectra-no-block-gap spectra-no-position';
+
+/**
+ * Client IDs of items already reconciled this session. Kept at module scope — not in a
+ * per-component ref — so it survives a component remount (e.g. leaving the Code editor),
+ * where `wasBlockJustInserted` still reports the same clientId as just-inserted and would
+ * otherwise re-convert an item the owner had emptied by hand.
+ */
+const reconciledItemIds = new Set();
 
 /**
  * The render function for the List Item block.
@@ -64,7 +74,7 @@ const Render = ( props ) => {
         const wpBackgroundColor = blockStyle?.color?.background;
 
 
-        const { hasChildBlocks, itemIndex, blockChildren, isNested, isConvertedList } = useSelect(
+        const { hasChildBlocks, itemIndex, blockChildren, isNested, isConvertedList, wasJustInserted } = useSelect(
                 ( select ) => {
                         const {
                                 getBlockOrder,
@@ -72,6 +82,7 @@ const Render = ( props ) => {
                                 getBlocks,
                                 getBlockParentsByBlockName,
                                 getBlockAttributes,
+                                wasBlockJustInserted,
                         } = select( blockEditorStore );
 
                         const parentListIds = getBlockParentsByBlockName( clientId, 'spectra/list' );
@@ -94,12 +105,16 @@ const Render = ( props ) => {
                                 isNested: isNestedList,
                                 totalItems: total,
                                 isConvertedList: parentListClassName.split( ' ' ).includes( 'spectra-no-list-icon' ),
+                                // True only for an item the user just inserted (appender/paste/programmatic
+                                // leave source empty; the block inserter stamps `inserter_menu`). Loaded,
+                                // class-toggled and hand-emptied items are all false.
+                                wasJustInserted: wasBlockJustInserted( clientId ) || wasBlockJustInserted( clientId, 'inserter_menu' ),
                         };
                 },
                 [ clientId ]
         );
 
-        const { updateBlockAttributes, __unstableMarkNextChangeAsNotPersistent: markNotPersistent } = useDispatch( blockEditorStore );
+        const { updateBlockAttributes, replaceInnerBlocks, __unstableMarkNextChangeAsNotPersistent: markNotPersistent } = useDispatch( blockEditorStore );
 
         // Configuration for the useSpectraStyles hook.
         const config = [
@@ -163,6 +178,50 @@ const Render = ( props ) => {
                 }
         }, [ blockChildren, updateBlockAttributes ] );
 
+        // Restore the converted-list branch on WP 7.2+. There core resolves the InnerBlocks
+        // template from block-type settings (template.js), which is static and can only carry the
+        // normal branch — so a new item in a `spectra-no-list-icon` list comes out as a bare
+        // container with no spacing markers and nothing to type into. Reconcile that freshly
+        // inserted item, once, to the shape its converted siblings wear. Gating on `wasJustInserted`
+        // keeps it off loaded items, items whose list only just got the class, and items the owner
+        // emptied by hand (review issues 1, 2, 4). Below 7.2 the dynamic `template` prop still does
+        // this, so the effect is a no-op there.
+        useEffect( () => {
+                if (
+                        ! coreSupportsBlockTypeTemplate() ||
+                        ! isConvertedList ||
+                        ! wasJustInserted || // only an item the user just inserted
+                        reconciledItemIds.has( clientId ) // already reconciled this item (survives remounts)
+                ) {
+                        return;
+                }
+                const container = ( blockChildren || [] ).find( ( child ) => 'spectra/container' === child.name );
+                if ( ! container ) {
+                        return;
+                }
+                const containerClassName = container.attributes?.className || '';
+                const isEmpty = 0 === ( container.innerBlocks || [] ).length;
+                if ( containerClassName.includes( 'spectra-no-padding' ) || ! isEmpty ) {
+                        return;
+                }
+                reconciledItemIds.add( clientId );
+                // Give the bare container the converted shape: the spacing markers ADDED to whatever
+                // classes it already carries (never replacing the owner's own class), and a Text
+                // <span> seeded inside it. `replaceInnerBlocks` sets the child directly, past the
+                // `canInsert` gate the container's picker would otherwise apply. Both are folded into
+                // the insert (non-persistent) so one Undo removes the whole item and the effect does
+                // not re-fire against a half-undone plain container.
+                const mergedClassName = [ containerClassName, CONVERTED_CONTAINER_MARKERS ].filter( Boolean ).join( ' ' );
+                markNotPersistent();
+                updateBlockAttributes( container.clientId, {
+                        htmlTag: 'div',
+                        layout: { type: 'default' },
+                        className: mergedClassName,
+                } );
+                markNotPersistent();
+                replaceInnerBlocks( container.clientId, [ createBlock( 'spectra/content', { tagName: 'span' } ) ], false );
+        }, [ clientId, blockChildren, isConvertedList, wasJustInserted, updateBlockAttributes, replaceInnerBlocks, markNotPersistent ] );
+
         // Keep list-child-icon attributes in sync with position. A position is derived from the
         // tree, so its sync joins the change that moved the item, never an undo step of its own:
         // an Undo that restored the old value would only see it written again.
@@ -192,7 +251,7 @@ const Render = ( props ) => {
         const innerBlocksProps = useInnerBlocksProps(
                 {},
                 {
-                        template,
+                        ...innerBlockTemplateProps( template ),
                         templateLock: false,
                         orientation: 'horizontal',
                         renderAppender: hasChildBlocks ? undefined : InnerBlocks.ButtonBlockAppender,

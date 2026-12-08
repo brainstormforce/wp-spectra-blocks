@@ -11,11 +11,13 @@ import { memo } from '@wordpress/element';
  * Internal dependencies.
  */
 import { spectraClassNames } from '@spectra-helpers';
+import { innerBlockTemplateProps } from '@spectra-helpers/inner-block-template';
 import { useSpectraStyles } from '@spectra-hooks';
 import {
 	colourVarStyles,
 	getResponsivePreviewCss,
 } from '@spectra-helpers/responsive-preview';
+import TEMPLATE from './template';
 
 /**
  * The Editor Block render.
@@ -71,7 +73,7 @@ const Render = ( props ) => {
 			{ responsivePreviewCss && <style>{ responsivePreviewCss }</style> }
 			<InnerBlocks
 				allowedBlocks={['spectra/icon']}
-				template={[['spectra/icon']]}
+				{ ...innerBlockTemplateProps( TEMPLATE ) }
 			/>
 		</div>
 	);

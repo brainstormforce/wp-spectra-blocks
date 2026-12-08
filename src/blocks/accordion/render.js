@@ -21,6 +21,7 @@ import {
 	HEADER_COLOUR_VARS_SECONDARY,
 	ITEM_HOVER_VARS,
 } from '@spectra-helpers/nested-colour-carriers';
+import { innerBlockTemplateProps } from '@spectra-helpers/inner-block-template';
 
 // Setting the file based constants.
 const accordionCount = 3;
@@ -206,8 +207,8 @@ const Render = ( props ) => {
 		>
 			{ responsivePreviewCss && <style>{ responsivePreviewCss }</style> }
 			<InnerBlocks
-				template={ getAccordionChildTemplate }
 				allowedBlocks={ allowedBlocks }
+				{ ...innerBlockTemplateProps( getAccordionChildTemplate ) }
 			/>
 		</div>
 	);

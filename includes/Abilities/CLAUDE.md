@@ -47,6 +47,7 @@ public function get_annotations(): array {
 - **Return `WP_Error`** for failures — never throw exceptions
 - **Block markup:** use `sanitize_block_markup()` (inherited) before returning serialized blocks to neutralize `-->` sequences that would corrupt block comments
 - **Block dir path:** use `get_blocks_dir()` (inherited) to locate `build/blocks/`
+- **Returning posts:** the ability-level capability (`edit_posts` for read-only abilities) only says who may run it, not which posts they may see. Filter requested post types with `get_searchable_post_types()` (inherited) and check `current_user_can( 'read_post', $id )` on every post before returning it; leave out password-protected content unless the user can `edit_post` it
 - **All new classes** need `@since x.x.x` docblock tags
 - **Text domain:** always `'spectra-blocks'`
 

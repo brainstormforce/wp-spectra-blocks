@@ -1,7 +1,9 @@
 import { useBlockProps, InnerBlocks } from '@wordpress/block-editor';
 import { memo } from '@wordpress/element';
 import { spectraClassNames } from '@spectra-helpers';
+import { innerBlockTemplateProps } from '@spectra-helpers/inner-block-template';
 import { useSpectraStyles } from '@spectra-hooks';
+import TEMPLATE from './template';
 
 /**
  * The Editor Block render.
@@ -38,11 +40,8 @@ const Render = ( props ) => {
 	return (
 		<div {...blockProps}>
 			<InnerBlocks
-				template={[
-					['spectra/modal-child-trigger', {}],
-					['spectra/modal-popup', {}]
-				]}
 				renderAppender={ false }
+				{ ...innerBlockTemplateProps( TEMPLATE ) }
 			/>
 		</div>
 	);

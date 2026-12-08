@@ -15,8 +15,8 @@ use SpectraBlocks\Helpers\Renderer;
 	<?php echo spectra_blocks_esc_attributes( wp_interactivity_data_wp_context( $tab_button_contexts, 'spectra/tabs' ) ); ?>
 	role="tab"
 	data-wp-init="spectra/tabs::callbacks.initializeTabs"
-	data-wp-watch--accessibility="spectra/tabs::callbacks.updateTabAttributes"
-	data-wp-watch--active="spectra/tabs::callbacks.isActiveTab"
+	data-wp-watch---accessibility="spectra/tabs::callbacks.updateTabAttributes"
+	data-wp-watch---active="spectra/tabs::callbacks.isActiveTab"
 	data-wp-bind--id="spectra/tabs::context.tabId"
 	data-wp-bind--aria-controls="spectra/tabs::context.tabPanelId"
 	data-wp-bind--aria-selected="spectra/tabs::context.ariaSelected"
