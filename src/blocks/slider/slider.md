@@ -62,12 +62,11 @@ The Slider Block creates dynamic, responsive carousels for showcasing content, i
 
 | Option | Description | Available Settings |
 |--------|-------------|-------------------|
-| **Slides Per View** | Number of visible slides | 1, 2, 3, 4, Auto |
+| **Slides Per View** | Number of visible slides | 1. With Spectra Blocks Pro: 1 to 10, in steps of 0.1 (for example 1.5 shows part of the next slide). A slider saved with "Auto" shows 1 |
 | **Space Between** | Gap between slides | 0-100px |
 | **Loop** | Continuous navigation | On/Off toggle |
 | **Autoplay** | Automatic progression | On/Off toggle |
 | **Autoplay Speed** | Time between transitions | 1-10 seconds |
-| **Transition Speed** | Animation duration | 100-2000ms |
 | **Slider Height** | Container height | Auto, px, vh, % |
 
 ### Navigation Settings
@@ -105,8 +104,7 @@ The Slider Block creates dynamic, responsive carousels for showcasing content, i
 
 | Option | Description | Available Settings |
 |--------|-------------|-------------------|
-| **Pause on Hover** | Stop autoplay on hover | On/Off toggle |
-| **Pause on Interaction** | Stop after user action | On/Off toggle |
+| **Autoplay Pause On** | When autoplay stops | One of: Hover (pauses while the pointer is over the slider), Interaction (stops for good once the visitor swipes or uses the arrows or dots), None |
 | **Allow Touch Move** | Enable swipe navigation | On/Off toggle |
 | **Overflow** | Content overflow behavior | Hidden, Visible |
 
@@ -138,19 +136,16 @@ The Slider Block creates dynamic, responsive carousels for showcasing content, i
 </table>
 
 
-### Breakpoint Options
+### Per-Device Settings
 
-| Setting | Description | Options |
-|---------|-------------|---------|
-| **Breakpoints** | Responsive behavior | None, Default, Custom |
-| **Desktop Slides** | Slides on desktop | 1-4 or Auto |
-| **Tablet Slides** | Slides on tablet | 1-4 or Auto |
-| **Mobile Slides** | Slides on mobile | 1-4 or Auto |
+**Slides Per View** and **Space Between** can be set separately for Desktop, Tablet and Mobile: switch the editor's device preview, then change the setting. Tablet and Mobile use the Desktop value until they are given one of their own.
 
-### Default Breakpoints
-- **Mobile**: < 544px
-- **Tablet**: 544px - 1023px
-- **Desktop**: ≥ 1024px
+### Breakpoints
+
+The slider changes at the same widths as the rest of Spectra's responsive settings, which come from the site's viewport settings. By default:
+- **Mobile**: up to 480px
+- **Tablet**: 481px to 782px
+- **Desktop**: 783px and wider
 
 ## Common Slider Configurations
 
@@ -328,9 +323,13 @@ Custom Navigation allows any element on your page to control the slider, extendi
 </table>
 
 Options:
-- **Speed**: 1-10 seconds between slides
-- **Pause on Hover**: User-friendly option
-- **Pause on Interaction**: Stops after manual navigation
+- **Speed**: 1-10 seconds between slides, in half-second steps
+- **Pause On**: one choice of three
+  - **Hover**: autoplay pauses while the pointer is over the slider and starts again when it leaves
+  - **Interaction**: autoplay stops for good once the visitor swipes or uses the arrows or dots
+  - **None**: autoplay never pauses
+
+Every slide change takes 300ms. There is no setting for it yet.
 
 ### Touch and Swipe Support
 
@@ -536,7 +535,7 @@ A: Set height to 100vh and use full-width alignment.
 - **Browser**: Modern browsers with JavaScript enabled
 
 ### Library Dependencies
-- **Swiper.js**: Version 8.x
+- **Swiper.js**: Version 12
 - Modular architecture (only loads needed features)
 - Mobile-optimized
 

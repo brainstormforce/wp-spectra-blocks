@@ -211,6 +211,20 @@
 		}
 	}
 
+	// In the editor the arrows follow `.swiper` directly, and on RTL pages Swiper also positions
+	// such arrows (`right: 4px` on Prev, `left: 4px` on Next). With both sides set an RTL layout
+	// keeps `right`, which put Prev on top of Next, so clear the side these arrows leave unset.
+	.swiper-horizontal.swiper-rtl {
+
+		~ .swiper-button-prev {
+			right: auto;
+		}
+
+		~ .swiper-button-next {
+			left: auto;
+		}
+	}
+
 	&[class*="wp-block"] {
 
 		&.has-video-background {

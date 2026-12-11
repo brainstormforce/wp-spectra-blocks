@@ -34,7 +34,6 @@ const Render = memo( ( props ) => {
 	const { clientId, attributes, isSelected } = props;
 	const {
 		navigation = true,
-		displayArrows = true,
 		pagination = true,
 		slidesPerView = '1',
 		spaceBetween = 30,
@@ -243,7 +242,7 @@ const Render = memo( ( props ) => {
 					loop: false, // Disabled in editor.
 					autoplay: false, // Disabled in editor.
 				initialSlide: getInitialSlide(), // Start at the selected slide based on DOM state.
-			navigation: navigation && displayArrows
+			navigation: navigation
 				? {
 						nextEl: targetDoc.querySelector( `.block-${ clientId } .swiper-button-next` ),
 						prevEl: targetDoc.querySelector( `.block-${ clientId } .swiper-button-prev` ),
@@ -352,7 +351,7 @@ const Render = memo( ( props ) => {
 				}
 			};
 		},
-		[ navigation, displayArrows, pagination, slidesPerView, spaceBetween, breakpoints ]
+		[ navigation, pagination, slidesPerView, spaceBetween, breakpoints ]
 	);
 
 	// HYBRID: useSelect for slide order (performance), subscribe for block selection (accuracy)
@@ -800,7 +799,7 @@ const Render = memo( ( props ) => {
 					>
 						<div { ...innerBlocksProps } />
 					</div>
-					{ navigation && displayArrows && (
+					{ navigation && (
 						<>
 							<div className="swiper-button-prev">
 								<RenderSVG svg={ navigationPrevIcon || 'arrow-left' } />

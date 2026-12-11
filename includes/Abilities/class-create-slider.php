@@ -165,12 +165,15 @@ class CreateSlider extends AbstractAbility {
 			$slider_attrs['autoplay'] = (bool) $params['autoplay'];
 		}
 
+		// The panel's "Show Navigation Arrows" and "Show Pagination Dots" write
+		// `navigation` and `pagination`. `displayDots` was never read, so a slider
+		// asked for without dots still showed them (#1242).
 		if ( isset( $params['navigation'] ) ) {
-			$slider_attrs['displayArrows'] = (bool) $params['navigation'];
+			$slider_attrs['navigation'] = (bool) $params['navigation'];
 		}
 
 		if ( isset( $params['pagination'] ) ) {
-			$slider_attrs['displayDots'] = (bool) $params['pagination'];
+			$slider_attrs['pagination'] = (bool) $params['pagination'];
 		}
 
 		$children    = '';

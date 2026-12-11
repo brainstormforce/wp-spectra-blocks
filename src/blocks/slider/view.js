@@ -3,6 +3,7 @@
  */
 import Swiper from 'swiper';
 import { applyFilters } from '@wordpress/hooks';
+import { __, _n, _x, sprintf } from '@wordpress/i18n';
 
 /**
  * Selector for focusable elements used throughout the slider.
@@ -124,6 +125,11 @@ const initSlider = ( sliderId ) => {
 	);
 	const paginationEl = sliderElement.querySelector( '.swiper-pagination' );
 
+	// Counted before Swiper starts, so it is the slides the page printed.
+	const slideCount = swiperContainer
+		? swiperContainer.querySelectorAll( ':scope > .swiper-wrapper > .swiper-slide' ).length
+		: 0;
+
 	// The standalone swiper-bundle.min.js pre-registers all standard modules
 	// (Navigation, Pagination, Autoplay, HashNavigation, A11y, etc.).
 	// Only custom/third-party modules from extensions need to be passed here.
@@ -178,18 +184,23 @@ const initSlider = ( sliderId ) => {
 			onlyInViewport: true,
 		},
 		
-		// Enhanced accessibility configuration from swiper here {{index}} is the current slide index.
+		// Screen reader messages. Swiper fills `{{index}}` and `{{slidesLength}}`
+		// in the bullet and slide labels only; it sets the carousel's own label as
+		// written, so that one is built here from the slide count (#1242).
 		a11y: {
 			enabled: true,
-			prevSlideMessage: 'Previous slide',
-			nextSlideMessage: 'Next slide',
-			firstSlideMessage: 'This is the first slide',
-			lastSlideMessage: 'This is the last slide',
-			paginationBulletMessage: 'Go to slide {{index}}',
-			slideLabelMessage: 'Slide {{index}} of {{slidesLength}}',
-			containerMessage: 'Slider with {{slidesLength}} slides',
-			containerRoleDescriptionMessage: 'carousel',
-			itemRoleDescriptionMessage: 'slide',
+			prevSlideMessage: __( 'Previous slide', 'spectra-blocks' ),
+			nextSlideMessage: __( 'Next slide', 'spectra-blocks' ),
+			firstSlideMessage: __( 'This is the first slide', 'spectra-blocks' ),
+			lastSlideMessage: __( 'This is the last slide', 'spectra-blocks' ),
+			/* translators: Keep {{index}} as written; it is replaced with the slide number. */
+			paginationBulletMessage: __( 'Go to slide {{index}}', 'spectra-blocks' ),
+			/* translators: Keep {{index}} and {{slidesLength}} as written; they are replaced with the slide number and the number of slides. */
+			slideLabelMessage: __( 'Slide {{index}} of {{slidesLength}}', 'spectra-blocks' ),
+			/* translators: %d: Number of slides in the slider. */
+			containerMessage: sprintf( _n( 'Slider with %d slide', 'Slider with %d slides', slideCount, 'spectra-blocks' ), slideCount ),
+			containerRoleDescriptionMessage: _x( 'carousel', 'screen reader name for the slider', 'spectra-blocks' ),
+			itemRoleDescriptionMessage: _x( 'slide', 'screen reader name for one slide of the slider', 'spectra-blocks' ),
 		},
 		
 		// Navigation settings.
@@ -380,7 +391,13 @@ const initSlider = ( sliderId ) => {
  */
 function setupAccessibilityFeatures( swiper ) {
 	const slides = swiper.slides;
-	
+
+	// Swiper's own slide messages, translated in initSlider(), so these labels say the
+	// same as Swiper's and follow the site language (#1242). Same strings as fallback.
+	const a11y = swiper.params.a11y || {};
+	const slideLabel = a11y.slideLabelMessage || __( 'Slide {{index}} of {{slidesLength}}', 'spectra-blocks' );
+	const slideRole = a11y.itemRoleDescriptionMessage || _x( 'slide', 'screen reader name for one slide of the slider', 'spectra-blocks' );
+
 	// Add proper ARIA attributes to slides.
 	slides.forEach( ( slide, index ) => {
 		// In loop mode Swiper moves the slide elements around, so a slide is numbered by
@@ -390,8 +407,11 @@ function setupAccessibilityFeatures( swiper ) {
 
 		// Ensure proper role and aria attributes.
 		slide.setAttribute( 'role', 'tabpanel' );
-		slide.setAttribute( 'aria-roledescription', 'slide' );
-		slide.setAttribute( 'aria-label', `Slide ${ number } of ${ slides.length }` );
+		slide.setAttribute( 'aria-roledescription', slideRole );
+		slide.setAttribute(
+			'aria-label',
+			slideLabel.replace( /\{\{index\}\}/g, number ).replace( /\{\{slidesLength\}\}/g, slides.length )
+		);
 
 		// Add unique IDs if not present.
 		if ( ! slide.id ) {

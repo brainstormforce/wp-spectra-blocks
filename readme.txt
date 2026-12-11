@@ -4,7 +4,7 @@ Tags: ai website builder, gutenberg blocks, page builder, block editor, website 
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 1.0.18
+Stable tag: 1.0.19
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -342,6 +342,14 @@ Service URL: https://wpspectra.com/whats-new/feed/
 [Terms of Service](https://www.brainstormforce.com/terms-and-conditions/) | [Privacy Policy](https://wpspectra.com/privacy-policy/)
 
 == Changelog ==
+
+= 1.0.19 - Friday, 11th December 2026 =
+* Improvement: Responsive block styles now load in the page head for faster, more reliable rendering.
+* Improvement: Better accessibility and RTL support for the Slider block.
+* Fix: A core Image block no longer gets a Spectra ID or data-spectra-id attribute when no responsive setting is used.
+* Fix: Button - Text Align now applies to button labels on the frontend.
+* Fix: Resolved compatibility issues with SureForms fields placed inside wrapper blocks.
+* Fix: Responsive block styles no longer duplicate the full rule set.
 
 = 1.0.18 - Tuesday, 8th December 2026 =
 * Improvement: Added compatibility with WordPress v7.2.

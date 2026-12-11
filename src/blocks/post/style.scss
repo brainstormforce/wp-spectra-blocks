@@ -226,6 +226,17 @@
 			right: var(--spectra-carousel-arrow-distance, -20px);
 		}
 
+		/* On RTL pages Swiper also positions arrows that follow `.swiper` (`right: 4px` on Prev,
+		 * `left: 4px` on Next). With both sides set an RTL layout keeps `right`, which put Prev on
+		 * top of Next, so clear the side these arrows leave unset. */
+		.swiper-horizontal.swiper-rtl ~ .swiper-button-prev {
+			right: auto;
+		}
+
+		.swiper-horizontal.swiper-rtl ~ .swiper-button-next {
+			left: auto;
+		}
+
 		/* Pagination - from slider block */
 		.swiper-pagination,
 		.swiper-horizontal > .swiper-pagination-bullets,

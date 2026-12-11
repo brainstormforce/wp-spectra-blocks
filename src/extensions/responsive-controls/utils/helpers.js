@@ -24,6 +24,7 @@ import {
 	SCRATCH_ROOT_ATTRIBUTE_KEYS,
 	ROOT_ATTRIBUTE_PRESET_REFS,
 	coreViewportStatesAreIndependent,
+	savesAttributesToMarkup,
 } from './constants';
 import {
 	DEVICE_TO_STYLE_STATE,
@@ -996,6 +997,37 @@ export const extendBlockAttributes = ( settings, name ) => {
 };
 
 /**
+ * Whether a block holds a value Spectra styles through its `spectraId`.
+ *
+ * Every rule Spectra generates is scoped by `[data-spectra-id]`. Spectra's own
+ * blocks are painted entirely by those rules. A block whose saved markup
+ * carries its own styles (`core/image`) is not: core writes its base layer
+ * inline. Only two kinds of value on such a block go through the ID:
+ *
+ * - a per-device value, in core's viewport states or a device layer of the
+ *   legacy store;
+ * - a Spectra-only property in `style`, next to core's groups. The write
+ *   router keeps Spectra's own responsive properties there, and only Spectra
+ *   paints them. Pro's Block Position is the one `core/image` has.
+ *
+ * Mirrors `ResponsiveControls::block_uses_spectra_id()` in PHP.
+ *
+ * @since x.x.x
+ * @param {Object} attributes Block attributes.
+ * @return {boolean} True when the block needs a `spectraId`.
+ */
+export const usesSpectraId = ( attributes ) => {
+	const style = isObject( attributes?.style ) ? attributes.style : {};
+	const store = isObject( attributes?.responsiveControls ) ? attributes.responsiveControls : {};
+
+	const hasDeviceValue =
+		Object.values( DEVICE_TO_STYLE_STATE ).some( ( state ) => '' !== state && hasValue( style[ state ] ) ) ||
+		Object.keys( store ).some( ( device ) => 'base' !== device && 'lg' !== device && hasValue( store[ device ] ) );
+
+	return hasDeviceValue || Object.keys( style ).some( ( key ) => key.startsWith( 'spectra' ) && hasValue( style[ key ] ) );
+};
+
+/**
  * ===================================================================
  * RESPONSIVE VALUE HANDLING
  * ===================================================================
@@ -1062,16 +1094,37 @@ export const withResponsiveControls = createHigherOrderComponent( ( BlockEdit ) 
 			return <BlockEdit { ...props } />;
 		}
 
-		// Simple ID generation - just ensure new blocks get an ID.
-		// Duplicate handling will be done server-side in PHP.
+		/*
+		 * The ID every generated rule is scoped by.
+		 *
+		 * Spectra's own blocks get one on mount, because Spectra paints all of
+		 * them. A block whose saved markup carries its own styles (`core/image`)
+		 * gets one only once it holds a value Spectra paints (see
+		 * `usesSpectraId()`). Creating it on mount there saved an ID into every
+		 * image, and marked every post with an image as changed as soon as it
+		 * was opened (#1280).
+		 *
+		 * When such a block does gain that value, the ID is written as part of
+		 * the same edit: marked not-persistent, so it adds no undo step of its
+		 * own. Duplicated IDs are still made unique on save, server-side.
+		 */
+		const markupBacked = savesAttributesToMarkup( name );
+		const needsSpectraId = ! markupBacked || usesSpectraId( attributes );
+		const { __unstableMarkNextChangeAsNotPersistent } = useDispatch( 'core/block-editor' );
+
 		useEffect( () => {
-			// Only generate ID if it doesn't exist (new block).
-			if ( ! spectraId ) {
-				const timestamp = Date.now().toString( 36 );
-				const random = Math.random().toString( 36 ).substring( 2, 8 );
-				setAttributes( { spectraId: `spectra-${ timestamp }-${ random }` } );
+			if ( spectraId || ! needsSpectraId ) {
+				return;
 			}
-		}, [] ); // Run once on mount.
+
+			if ( markupBacked ) {
+				__unstableMarkNextChangeAsNotPersistent();
+			}
+
+			const timestamp = Date.now().toString( 36 );
+			const random = Math.random().toString( 36 ).substring( 2, 8 );
+			setAttributes( { spectraId: `spectra-${ timestamp }-${ random }` } );
+		}, [ spectraId, needsSpectraId, markupBacked, setAttributes, __unstableMarkNextChangeAsNotPersistent ] );
 
 		// Get the current device type from the editor.
 		const deviceType = useSelect( ( select ) => select( 'core/editor' )?.getDeviceType?.() || DESKTOP, [] );
@@ -1171,8 +1224,6 @@ export const withResponsiveControls = createHigherOrderComponent( ( BlockEdit ) 
 		 * Resolution follows core's model: the state over the base, base alone at
 		 * Desktop.
 		 */
-		const { __unstableMarkNextChangeAsNotPersistent } = useDispatch( 'core/block-editor' );
-
 		useEffect( () => {
 			const stateKey = DEVICE_TO_STYLE_STATE[ breakpoint ];
 			const base = attributes?.style;

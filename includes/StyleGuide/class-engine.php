@@ -856,14 +856,45 @@ class Engine {
 	 * @return array<string, mixed>|null
 	 */
 	private function page_config(): ?array {
+		if ( ! is_singular() ) {
+			return null;
+		}
+		return $this->page_config_of( get_queried_object_id() );
+	}
+
+	/**
+	 * A post's own Style Guide by id, when it has one — otherwise null.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $post_id Post ID.
+	 * @return array<string, mixed>|null
+	 */
+	private function page_config_of( int $post_id ): ?array {
 		// The SAME allow-list `register_page_meta()` registers against and
 		// `check_page_scope()` writes through. Reading a wider set than those cover
 		// would trust a row that never passed the sanitize or auth callback.
-		if ( ! is_singular( array( 'post', 'page' ) ) ) {
+		if ( ! in_array( get_post_type( $post_id ), array( 'post', 'page' ), true ) ) {
 			return null;
 		}
-		$stored = get_post_meta( get_queried_object_id(), self::OPTION_KEY, true );
+		$stored = get_post_meta( $post_id, self::OPTION_KEY, true );
 		return is_array( $stored ) && ! empty( $stored['colors'] ) ? $stored : null;
+	}
+
+	/**
+	 * Whether a post carries its own Style Guide.
+	 *
+	 * Takes an id, so an editing surface can ask about the post it edits: it still
+	 * paints with the SITE guide ({@see self::page_config()}), but the page owns
+	 * its design all the same.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $post_id Post ID.
+	 * @return bool
+	 */
+	public function has_page_guide( int $post_id ): bool {
+		return null !== $this->page_config_of( $post_id );
 	}
 
 	/**
