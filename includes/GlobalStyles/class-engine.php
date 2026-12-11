@@ -663,6 +663,13 @@ class Engine {
 		// carries the user's custom CSS variables (the `/custom-vars` bucket) — it
 		// is site-wide and rendered on the root by GenCssRenderer.
 		$buckets = array( 'rootStyles', 'wrapperStyles', 'rootRules', 'atRules', 'scopeVars', 'presetLock', 'variables', 'imports', 'mediaQuery', 'containerQuery' );
+		// A page that carries its own design takes none of the site's rules: they
+		// match its class names (`.band + .band::before`) and repaint its layers.
+		// The user's own custom variables stay: they are names, not rules.
+		$own_design = $this->is_own_design_page( $is_editor );
+		if ( $own_design ) {
+			$buckets = array( 'variables' );
+		}
 		if ( $pro_owns_utility_sheet ) {
 			$buckets[] = 'classes';
 		}
@@ -677,7 +684,7 @@ class Engine {
 		// `remBase` is the one scalar bucket (the source's document-root
 		// font-size — see GenCssRenderer step 2a); the array-only copy above
 		// would drop it.
-		if ( ! empty( $option['remBase'] ) && is_string( $option['remBase'] ) ) {
+		if ( ! $own_design && ! empty( $option['remBase'] ) && is_string( $option['remBase'] ) ) {
 			$payload['remBase'] = $option['remBase'];
 		}
 
@@ -711,6 +718,39 @@ class Engine {
 		}
 
 		return (string) $css;
+	}
+
+	/**
+	 * Whether the page being shown carries its OWN design: an imported page with its
+	 * own page Style Guide. Only a standalone import ("use the imported design on
+	 * this page") pushes a page guide, and its whole design rides in its page
+	 * sheet; the importer shares only its keyframes site-wide.
+	 *
+	 * The front end asks about the queried page; the post editor about the page it
+	 * edits, so its canvas matches the live page. The Site Editor keeps the full
+	 * sheet: it is meant to re-inject one page-agnostic copy
+	 * ({@see localize_sitewide_editor_css()}) on every entity it navigates to,
+	 * page or template part.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param bool $is_editor Whether the sheet is built for an editor canvas.
+	 * @return bool
+	 */
+	private function is_own_design_page( bool $is_editor ): bool {
+		global $pagenow;
+
+		if ( ! class_exists( '\\SpectraBlocks\\StyleGuide\\Engine' ) ) {
+			return false;
+		}
+		if ( $is_editor ) {
+			$post_id = 'post.php' === $pagenow ? $this->resolve_current_post_id() : 0;
+		} else {
+			$post_id = is_singular() ? (int) get_queried_object_id() : 0;
+		}
+		return $post_id > 0
+			&& AssetLoader::is_zip_built_page( $post_id )
+			&& \SpectraBlocks\StyleGuide\Engine::get_instance()->has_page_guide( $post_id );
 	}
 
 	/**

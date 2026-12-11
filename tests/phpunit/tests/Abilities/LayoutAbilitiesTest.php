@@ -289,8 +289,18 @@ class LayoutAbilitiesTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '"slidesPerView":3', $markup );
 		$this->assertStringContainsString( '"loop":true', $markup );
 		$this->assertStringContainsString( '"autoplay":true', $markup );
-		$this->assertStringContainsString( '"displayArrows":false', $markup );
-		$this->assertStringContainsString( '"displayDots":false', $markup );
+
+		// The attributes the panel's toggles write (#1242). `displayDots` was never
+		// read, so a slider asked for without dots used to show them.
+		$this->assertStringContainsString( '"navigation":false', $markup );
+		$this->assertStringContainsString( '"pagination":false', $markup );
+		$this->assertStringNotContainsString( 'displayArrows', $markup );
+		$this->assertStringNotContainsString( 'displayDots', $markup );
+
+		// `data-swiper` names both as selectors, so look for the elements.
+		$html = do_blocks( $markup );
+		$this->assertFalse( ( new \WP_HTML_Tag_Processor( $html ) )->next_tag( array( 'class_name' => 'swiper-button-next' ) ), 'Asked for without arrows, but the arrows are printed.' );
+		$this->assertFalse( ( new \WP_HTML_Tag_Processor( $html ) )->next_tag( array( 'class_name' => 'swiper-pagination' ) ), 'Asked for without dots, but the dots are printed.' );
 	}
 
 	/**

@@ -66,7 +66,7 @@ class ModalContentHeightBandsTest extends WP_UnitTestCase {
 		$mobile_at = isset( $queries['@mobile'] ) ? strpos( $css, '@media ' . $queries['@mobile'] ) : false;
 
 		return array(
-			'base'   => substr( $css, 0, false === $tablet_at ? strlen( $css ) : $tablet_at ),
+			'base'   => substr( $css, 0, false !== $tablet_at ? $tablet_at : ( false === $mobile_at ? strlen( $css ) : $mobile_at ) ),
 			'tablet' => false === $tablet_at ? '' : substr( $css, $tablet_at, ( false === $mobile_at ? strlen( $css ) : $mobile_at ) - $tablet_at ),
 			'mobile' => false === $mobile_at ? '' : substr( $css, $mobile_at ),
 		);
@@ -75,12 +75,16 @@ class ModalContentHeightBandsTest extends WP_UnitTestCase {
 	/**
 	 * The `height` declaration a band emits for the popup, or null.
 	 *
+	 * The negative lookbehind skips `min-height` / `max-height` without needing a
+	 * character before `height`, so it still matches when the dedup has left
+	 * `height` as the first (or only) declaration in the rule (#945).
+	 *
 	 * @since 1.0.14
 	 * @param string $band_css One band's CSS.
 	 * @return string|null The value of `height`, null when the band emits none.
 	 */
 	private function height_in( string $band_css ): ?string {
-		return preg_match( "/\\[data-spectra-id='{$this->id}'\\]\\{[^}]*?[^-]height:\\s*([^;}]+)/", $band_css, $m ) ? trim( $m[1] ) : null;
+		return preg_match( "/\\[data-spectra-id='{$this->id}'\\]\\{[^}]*?(?<!-)height:\\s*([^;}]+)/", $band_css, $m ) ? trim( $m[1] ) : null;
 	}
 
 	/**
@@ -138,7 +142,10 @@ class ModalContentHeightBandsTest extends WP_UnitTestCase {
 			)
 		);
 
-		$this->assertSame( '500px', $this->height_in( $bands['tablet'] ), 'Tablet inherits Custom 500px from base.' );
+		// Tablet changes only the width, so it inherits Custom 500px from the
+		// unqueried base band; the redundant height copy is no longer re-emitted (#945).
+		$this->assertNull( $this->height_in( $bands['tablet'] ), 'Tablet inherits the base height; it does not repeat it.' );
+		$this->assertSame( '500px', $this->height_in( $bands['base'] ), 'The base carries the fixed height at every width.' );
 		$this->assertStringContainsString( 'width:400px', $bands['tablet'] );
 	}
 }

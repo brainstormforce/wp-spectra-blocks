@@ -101,7 +101,7 @@ class ShadowHoverPerBandTest extends WP_UnitTestCase {
 
 		return array(
 			'markup' => $markup,
-			'base'   => substr( $css, 0, false === $t ? strlen( $css ) : $t ),
+			'base'   => substr( $css, 0, false !== $t ? $t : ( false === $m ? strlen( $css ) : $m ) ),
 			'tablet' => false === $t ? '' : substr( $css, $t, ( false === $m ? strlen( $css ) : $m ) - $t ),
 			'mobile' => false === $m ? '' : substr( $css, $m ),
 		);
