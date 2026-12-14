@@ -28,6 +28,7 @@ import {
 } from './constants';
 import {
 	DEVICE_TO_STYLE_STATE,
+	CORE_CHILD_LAYOUT_KEYS,
 	readBucketFromStyle,
 	readLegacyBucket,
 	writeBucketToStyle,
@@ -1002,13 +1003,16 @@ export const extendBlockAttributes = ( settings, name ) => {
  * Every rule Spectra generates is scoped by `[data-spectra-id]`. Spectra's own
  * blocks are painted entirely by those rules. A block whose saved markup
  * carries its own styles (`core/image`) is not: core writes its base layer
- * inline. Only two kinds of value on such a block go through the ID:
+ * inline. Only three kinds of value on such a block go through the ID:
  *
  * - a per-device value, in core's viewport states or a device layer of the
  *   legacy store;
  * - a Spectra-only property in `style`, next to core's groups. The write
  *   router keeps Spectra's own responsive properties there, and only Spectra
- *   paints them. Pro's Block Position is the one `core/image` has.
+ *   paints them. Pro's Block Position is the one `core/image` has;
+ * - a child-layout value (`style.layout` selfStretch, flexSize, grid
+ *   start/span) at any breakpoint, which core paints only at render time and
+ *   Spectra's renderer takes over.
  *
  * Mirrors `ResponsiveControls::block_uses_spectra_id()` in PHP.
  *
@@ -1024,7 +1028,23 @@ export const usesSpectraId = ( attributes ) => {
 		Object.values( DEVICE_TO_STYLE_STATE ).some( ( state ) => '' !== state && hasValue( style[ state ] ) ) ||
 		Object.keys( store ).some( ( device ) => 'base' !== device && 'lg' !== device && hasValue( store[ device ] ) );
 
-	return hasDeviceValue || Object.keys( style ).some( ( key ) => key.startsWith( 'spectra' ) && hasValue( style[ key ] ) );
+	/*
+	 * Core's child-layout keys (Width: Fit / Fill / Fixed, grid column and row
+	 * start and span) are painted by core at render time, not saved in the
+	 * markup, and Spectra's renderer strips `style.layout` before core sees
+	 * it. So Spectra paints them, at any breakpoint (#1419).
+	 */
+	const hasChildLayout = ( layout ) =>
+		isObject( layout ) && CORE_CHILD_LAYOUT_KEYS.some( ( key ) => hasValue( layout[ key ] ) );
+	const hasBaseChildLayout =
+		hasChildLayout( style.layout ) ||
+		[ 'base', 'lg' ].some( ( device ) => hasChildLayout( store[ device ]?.style?.layout ) );
+
+	return (
+		hasDeviceValue ||
+		hasBaseChildLayout ||
+		Object.keys( style ).some( ( key ) => key.startsWith( 'spectra' ) && hasValue( style[ key ] ) )
+	);
 };
 
 /**

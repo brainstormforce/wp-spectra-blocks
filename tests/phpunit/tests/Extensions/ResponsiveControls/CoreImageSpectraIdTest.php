@@ -150,6 +150,16 @@ class CoreImageSpectraIdTest extends WP_UnitTestCase {
 			'Spectra key left empty in style' => array(
 				array( 'style' => array( 'spectraPositioningTop' => '' ) ),
 			),
+			'child layout keys left empty'    => array(
+				array(
+					'style' => array(
+						'layout' => array(
+							'selfStretch' => '',
+							'flexSize'    => null,
+						),
+					),
+				),
+			),
 		);
 	}
 
@@ -243,6 +253,79 @@ class CoreImageSpectraIdTest extends WP_UnitTestCase {
 					'spectraAnimationType' => 'fadeIn',
 				),
 				'spectra-anim-1',
+			),
+			'desktop-only Width: Fixed (#1419)'    => array(
+				array(
+					'spectraId' => 'spectra-fix-1',
+					'style'     => array(
+						'layout' => array(
+							'selfStretch' => 'fixedNoShrink',
+							'flexSize'    => '140px',
+						),
+					),
+				),
+				'spectra-fix-1',
+			),
+			'desktop-only Width: Fixed, pre-7.1 value' => array(
+				array(
+					'spectraId' => 'spectra-fix-2',
+					'style'     => array(
+						'layout' => array(
+							'selfStretch' => 'fixed',
+							'flexSize'    => '140px',
+						),
+					),
+				),
+				'spectra-fix-2',
+			),
+			'desktop-only Width: Fill'             => array(
+				array(
+					'spectraId' => 'spectra-fill-1',
+					'style'     => array( 'layout' => array( 'selfStretch' => 'fill' ) ),
+				),
+				'spectra-fill-1',
+			),
+			'desktop-only Width: Fit'              => array(
+				array(
+					'spectraId' => 'spectra-fit-1',
+					'style'     => array( 'layout' => array( 'selfStretch' => 'fit' ) ),
+				),
+				'spectra-fit-1',
+			),
+			'desktop-only grid column span'        => array(
+				array(
+					'spectraId' => 'spectra-span-1',
+					'style'     => array( 'layout' => array( 'columnSpan' => 2 ) ),
+				),
+				'spectra-span-1',
+			),
+			'desktop-only grid start and row span' => array(
+				array(
+					'spectraId' => 'spectra-span-2',
+					'style'     => array(
+						'layout' => array(
+							'columnStart' => 2,
+							'rowSpan'     => 2,
+						),
+					),
+				),
+				'spectra-span-2',
+			),
+			'child layout in the store base layer' => array(
+				array(
+					'spectraId'          => 'spectra-store-fix-1',
+					'responsiveControls' => array(
+						'base' => array(
+							'style' => array(
+								'layout' => array(
+									'selfStretch' => 'fixedNoShrink',
+									'flexSize'    => '140px',
+								),
+							),
+						),
+					),
+				),
+				'spectra-store-fix-1',
 			),
 		);
 	}
@@ -492,5 +575,136 @@ class CoreImageSpectraIdTest extends WP_UnitTestCase {
 		$this->assertTrue( $processor->next_tag( 'figure' ), 'The image is rendered inside the Container.' );
 		$this->assertNull( $processor->get_attribute( 'data-spectra-id' ), 'The plain image inside gets no ID.' );
 		$this->assertTrue( $html['cache'] );
+	}
+
+	/**
+	 * A core/image with a desktop-only Width: Fixed.
+	 *
+	 * @param array<string, mixed> $extra Attributes besides the child layout.
+	 * @return string Block markup.
+	 */
+	private static function fixed_width_image( array $extra = array() ): string {
+		return self::image(
+			$extra + array(
+				'style' => array(
+					'layout' => array(
+						'selfStretch' => 'fixedNoShrink',
+						'flexSize'    => '140px',
+					),
+				),
+			)
+		);
+	}
+
+	/**
+	 * #1419: a desktop-only Width: Fixed is painted under the saved ID.
+	 * Spectra strips `style.layout` before core's layout support runs, so
+	 * nothing else paints it: in 1.0.19 the image rendered at its full size.
+	 *
+	 * @since x.x.x
+	 * @return void
+	 */
+	public function test_desktop_fixed_width_is_painted() {
+		$result = $this->render( self::fixed_width_image( array( 'spectraId' => 'spectra-fix-3' ) ) );
+
+		$this->assertSame( 'spectra-fix-3', $result['id'] );
+		$this->assertStringContainsString( "[data-spectra-id='spectra-fix-3']", $result['css'] );
+		$this->assertMatchesRegularExpression( '/flex-basis:\s*140px/', $result['css'] );
+		$this->assertMatchesRegularExpression( '/flex-shrink:\s*0/', $result['css'] );
+	}
+
+	/**
+	 * #1419, the reported content: an image that kept the ID the editor used to
+	 * save into every image, beside a desktop Width: Fixed, keeps that ID.
+	 *
+	 * @since x.x.x
+	 * @return void
+	 */
+	public function test_leftover_id_beside_desktop_fixed_width_is_used() {
+		$result = $this->render( self::fixed_width_image( array( 'spectraId' => 'spectra-left-fix' ) ) );
+
+		$this->assertSame( 'spectra-left-fix', $result['id'] );
+		$this->assertMatchesRegularExpression( '/flex-basis:\s*140px/', $result['css'] );
+		$this->assertTrue( $result['cache'], 'A saved ID keeps the CSS cache on.' );
+	}
+
+	/**
+	 * #1419: an image saved by 1.0.19 has the width but no ID. It is painted
+	 * under a generated ID until it is saved again.
+	 *
+	 * @since x.x.x
+	 * @return void
+	 */
+	public function test_desktop_fixed_width_without_saved_id_is_painted() {
+		$result = $this->render( self::fixed_width_image() );
+
+		$this->assertIsString( $result['id'] );
+		$this->assertStringStartsWith( 'spectra-', $result['id'] );
+		$this->assertStringContainsString( "[data-spectra-id='{$result['id']}']", $result['css'] );
+		$this->assertMatchesRegularExpression( '/flex-basis:\s*140px/', $result['css'] );
+	}
+
+	/**
+	 * #1419: Fill and a grid span, the other child-layout values, are painted.
+	 *
+	 * @since x.x.x
+	 * @return void
+	 */
+	public function test_desktop_fill_and_grid_span_are_painted() {
+		$fill = $this->render(
+			self::image(
+				array(
+					'spectraId' => 'spectra-fill-2',
+					'style'     => array( 'layout' => array( 'selfStretch' => 'fill' ) ),
+				)
+			)
+		);
+		$this->assertMatchesRegularExpression( '/flex-grow:\s*1/', $fill['css'] );
+
+		$span = $this->render(
+			self::image(
+				array(
+					'spectraId' => 'spectra-span-3',
+					'style'     => array( 'layout' => array( 'columnSpan' => 2 ) ),
+				)
+			)
+		);
+		$this->assertMatchesRegularExpression( '/grid-column:\s*span 2/', $span['css'] );
+	}
+
+	/**
+	 * #1419: a desktop Width: Fixed inside a Spectra Container is painted.
+	 *
+	 * @since x.x.x
+	 * @return void
+	 */
+	public function test_desktop_fixed_width_inside_spectra_container_is_painted() {
+		$result = $this->render(
+			'<!-- wp:spectra/container {"spectraId":"spectra-wrap-3","variationSelected":true,"layout":{"type":"flex","orientation":"horizontal"}} -->'
+			. '<div class="wp-block-spectra-container">' . self::fixed_width_image( array( 'spectraId' => 'spectra-fix-4' ) ) . '</div>'
+			. '<!-- /wp:spectra/container -->'
+		);
+
+		$processor = new WP_HTML_Tag_Processor( $result['html'] );
+		$processor->next_tag( 'figure' );
+
+		$this->assertSame( 'spectra-fix-4', $processor->get_attribute( 'data-spectra-id' ) );
+		$this->assertStringContainsString( "[data-spectra-id='spectra-fix-4']", $result['css'] );
+		$this->assertMatchesRegularExpression( '/flex-basis:\s*140px/', $result['css'] );
+	}
+
+	/**
+	 * #1419: saving gives an image with a desktop Width: Fixed an ID, as it
+	 * does an image with a Tablet value, so the page keeps its CSS cache.
+	 *
+	 * @since x.x.x
+	 * @return void
+	 */
+	public function test_saving_gives_image_with_desktop_fixed_width_an_id() {
+		$saved = $this->save( self::separator( 'spectra-sep-5' ) . self::fixed_width_image() . self::image( array() ) );
+
+		$this->assertIsString( $saved[1]['id'] );
+		$this->assertStringStartsWith( 'spectra-', $saved[1]['id'] );
+		$this->assertNull( $saved[2]['id'], 'A plain image beside it still gets none.' );
 	}
 }
