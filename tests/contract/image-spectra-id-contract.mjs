@@ -52,7 +52,20 @@ const declaration = ( name ) => {
 	return source.slice( start, end ).replace( /^export /, '' );
 };
 
-const sandbox = { DEVICE_TO_STYLE_STATE: { 'base': '', '@tablet': '@tablet', '@mobile': '@mobile' } };
+// The child-layout keys come from the real sources, JS and PHP, which must agree.
+const keysIn = ( text ) => [ ...text.matchAll( /'(\w+)'/g ) ].map( ( match ) => match[ 1 ] );
+const storeSource = readFileSync( resolve( plugin, 'src/extensions/responsive-controls/utils/style-store.js' ), 'utf8' );
+const phpSource = readFileSync( resolve( plugin, 'includes/Extensions/class-responsive-controls.php' ), 'utf8' );
+const childLayoutKeys = keysIn( storeSource.match( /export const CORE_CHILD_LAYOUT_KEYS = Object\.freeze\( \[([^\]]*)\]/ )?.[ 1 ] ?? '' );
+const phpChildLayoutKeys = keysIn( phpSource.match( /const CORE_CHILD_LAYOUT_KEYS = array\(([^)]*)\)/ )?.[ 1 ] ?? '' );
+
+check( 'CORE_CHILD_LAYOUT_KEYS is read from style-store.js', childLayoutKeys.includes( 'selfStretch' ) && childLayoutKeys.includes( 'columnSpan' ), JSON.stringify( childLayoutKeys ) );
+check( 'CORE_CHILD_LAYOUT_KEYS match in JS and PHP', JSON.stringify( childLayoutKeys ) === JSON.stringify( phpChildLayoutKeys ), `${ childLayoutKeys } vs ${ phpChildLayoutKeys }` );
+
+const sandbox = {
+	DEVICE_TO_STYLE_STATE: { 'base': '', '@tablet': '@tablet', '@mobile': '@mobile' },
+	CORE_CHILD_LAYOUT_KEYS: childLayoutKeys,
+};
 sandbox.globalThis = sandbox;
 runInNewContext(
 	[ 'isObject', 'isArray', 'isNil', 'hasValue', 'usesSpectraId' ].map( declaration ).join( '\n' ) +
@@ -73,6 +86,17 @@ const needsId = {
 	'legacy store tablet layer (md)': { responsiveControls: { md: { width: '200px' } } },
 	'legacy store mobile layer (sm)': { responsiveControls: { sm: { width: '120px' } } },
 	'Block Position in style': { style: { ...position }, ...position },
+	// #1419: core paints child layout only at render time, and Spectra strips
+	// `style.layout` first, so a desktop-only value is Spectra's to paint.
+	'desktop-only Width: Fixed': { style: { layout: { selfStretch: 'fixedNoShrink', flexSize: '140px' } } },
+	'desktop-only Width: Fixed, pre-7.1 value': { style: { layout: { selfStretch: 'fixed', flexSize: '140px' } } },
+	'desktop-only Width: Fill': { style: { layout: { selfStretch: 'fill' } } },
+	'desktop-only Width: Fit': { style: { layout: { selfStretch: 'fit' } } },
+	'desktop-only grid column span': { style: { layout: { columnSpan: 2 } } },
+	'desktop-only grid start and row span': { style: { layout: { columnStart: 2, rowSpan: 2 } } },
+	'child layout in the store base layer': {
+		responsiveControls: { base: { style: { layout: { selfStretch: 'fixedNoShrink', flexSize: '140px' } } } },
+	},
 };
 
 const noId = {
@@ -84,6 +108,7 @@ const noId = {
 	'empty viewport state': { style: { '@tablet': {}, '@mobile': { border: {} } } },
 	'Spectra key left empty in style': { style: { spectraPositioningTop: '' } },
 	'unpainted Spectra feature (animation)': { spectraAnimationType: 'fadeIn' },
+	'child layout keys left empty': { style: { layout: { selfStretch: '', flexSize: null } } },
 };
 
 Object.entries( needsId ).forEach( ( [ name, attributes ] ) => {
@@ -126,4 +151,4 @@ if ( failures.length ) {
 	process.exit( 1 );
 }
 
-console.log( `image-spectra-id contract: ${ Object.keys( needsId ).length + Object.keys( noId ).length + 5 } checks passed` );
+console.log( `image-spectra-id contract: ${ Object.keys( needsId ).length + Object.keys( noId ).length + 7 } checks passed` );

@@ -2315,20 +2315,23 @@ class ResponsiveControls {
 	/**
 	 * Whether a block holds a value Spectra styles through its `spectraId`.
 	 *
-	 * On a block whose saved markup carries its own styles, only two kinds of
+	 * On a block whose saved markup carries its own styles, three kinds of
 	 * value go through the ID: a per-device value (core's viewport states, or a
-	 * device layer of the store), and a Spectra-only property in `style`, next
-	 * to core's groups. Pro's Block Position is the one `core/image` has.
-	 * Mirrors `usesSpectraId()` in JS, which decides when the editor creates
-	 * the ID.
+	 * device layer of the store), a Spectra-only property in `style`, next to
+	 * core's groups (Pro's Block Position is the one `core/image` has), and a
+	 * child-layout value at any breakpoint, which core paints only at render
+	 * time and Spectra takes over. Mirrors `usesSpectraId()` in JS, which
+	 * decides when the editor creates the ID.
 	 *
 	 * Gives the same answer for the attributes as saved (on `save_post`) and as
 	 * `render_block` sees them. The `render_block_data` passes only move
 	 * per-device values between the viewport states and the store's device
 	 * layers, both of which count here, or write the store's `base` layer,
-	 * which doesn't. For example, `remove_conflicting_core_attributes()` may
-	 * take a group out of a viewport state, but `build_store_from_style()`
-	 * copied it into the store's device layer first.
+	 * which counts only for child-layout keys, and those it copies from the
+	 * root `style.layout`, which counts as well. For example,
+	 * `remove_conflicting_core_attributes()` may take a group out of a
+	 * viewport state, but `build_store_from_style()` copied it into the
+	 * store's device layer first.
 	 *
 	 * @since x.x.x
 	 * @param array<string, mixed> $attrs Block attributes.
@@ -2352,6 +2355,34 @@ class ResponsiveControls {
 
 		foreach ( $style as $key => $value ) {
 			if ( 0 === strpos( (string) $key, 'spectra' ) && self::has_value( $value ) ) {
+				return true;
+			}
+		}
+
+		/*
+		 * Core's child-layout keys (Width: Fit / Fill / Fixed, a grid child's
+		 * column and row start and span) are not in a `core/image`'s saved
+		 * markup: core paints them at render time from `style.layout`. But
+		 * `remove_conflicting_core_attributes()` strips `style.layout` before
+		 * core's layout support runs, so only Spectra paints them, even with no
+		 * per-device value. Without this a desktop-only Fixed width rendered
+		 * the image at its full file size (#1419).
+		 *
+		 * Read from the root `style` (the attributes as saved) and from the
+		 * store's base layers (as `render_block` sees them, after
+		 * `process_responsive_attributes()` moved `style.layout` there), so
+		 * both passes still give the same answer.
+		 */
+		$child_keys = array_flip( self::CORE_CHILD_LAYOUT_KEYS );
+		$layouts    = array( $style['layout'] ?? null );
+
+		foreach ( array( 'base', 'lg' ) as $device ) {
+			$bucket    = isset( $store[ $device ] ) && is_array( $store[ $device ] ) ? $store[ $device ] : array();
+			$layouts[] = isset( $bucket['style'] ) && is_array( $bucket['style'] ) ? ( $bucket['style']['layout'] ?? null ) : null;
+		}
+
+		foreach ( $layouts as $layout ) {
+			if ( is_array( $layout ) && self::has_value( array_intersect_key( $layout, $child_keys ) ) ) {
 				return true;
 			}
 		}
