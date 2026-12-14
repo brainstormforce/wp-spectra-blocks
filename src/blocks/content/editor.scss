@@ -1,9 +1,7 @@
 // In the editor, we have to specifically override the default text color with the Core Provided inherit for the current block.
 .has-text-color .wp-block-spectra-content {
-
 	// The block editor block-list block selector for specificity.
 	&.block-editor-block-list__block {
-
 		// Variable based CSS - Text Color.
 		&.spectra-text-color {
 			color: var(--spectra-text-color);
@@ -24,19 +22,27 @@
 	}
 }
 
-// Editor-only: neutralise RichText soft line breaks.
-// A soft break (Shift+Enter) is stored as a newline in the block's text
-// value. On the front end `view.php` prints that value in normal
-// `white-space` flow, so the newline collapses to whitespace and — inside a
-// flex/grid content block — is dropped as an inter-item whitespace text node.
-// The front end therefore never renders these as line breaks.
-// In the editor, RichText materialises each newline as a real
-// `<br data-rich-text-line-break="true">` node. Inside a flex/grid content
-// block (e.g. a `gs-*` styled feature list) that `<br>` becomes its own flex
-// item and adds a full line-box of empty space between rows — a large
-// editor-only gap that doesn't exist on the front end. Hiding the break node
-// keeps the canvas consistent with the rendered output.
-.wp-block-spectra-content br[data-rich-text-line-break="true"] {
+// Editor-only: neutralise RichText soft line breaks ONLY inside flex/grid
+// content blocks.
+
+// A soft break (Shift+Enter) is stored in the block's `text` value as a real
+// `<br>`, and the front end prints it verbatim — `view.php` echoes `text`
+// through `wp_kses`, which allows `<br>`. So in a normal (flow) content block
+// the break IS a genuine line break on the front end, and the editor must show
+// it too. The previous unscoped rule hid every soft break in every content
+// block, so the editor collapsed the two lines while the front end kept them —
+// the editor/front-end mismatch reported in issue #618.
+
+// The rule exists for the flex/grid case: there RichText's `<br>` becomes its
+// own flex/grid item and adds an extra line-box between rows. Scope the hide to
+// those layouts so the phantom item is suppressed there while flow blocks keep
+// the break visible. `[class*="is-layout-flex"]` / `[class*="is-layout-grid"]`
+// matches both the semantic core classes and the block-specific `-is-layout-*`
+// variants — the same hook the container block uses.
+.wp-block-spectra-content[class*="is-layout-flex"]
+br[data-rich-text-line-break="true"],
+.wp-block-spectra-content[class*="is-layout-grid"]
+br[data-rich-text-line-break="true"] {
 	display: none;
 }
 

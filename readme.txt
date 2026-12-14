@@ -4,7 +4,7 @@ Tags: ai website builder, gutenberg blocks, page builder, block editor, website 
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 1.0.18
+Stable tag: 1.0.20
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -343,8 +343,21 @@ Service URL: https://wpspectra.com/whats-new/feed/
 
 == Changelog ==
 
+= 1.0.20 - Monday, 14th December 2026 =
+* Fix: Images with a Fixed, Max or Grow width, or a grid span, now display at the correct size on the frontend.
+* Fix: Soft line breaks in the Text block now stay visible in the editor, matching the frontend output.
+
+= 1.0.19 - Friday, 11th December 2026 =
+* Improvement: Responsive block styles now load in the page head for faster, more reliable rendering.
+* Improvement: Better accessibility and RTL support for the Slider block.
+* Fix: A core Image block no longer gets a Spectra ID or data-spectra-id attribute when no responsive setting is used.
+* Fix: Button - Text Align now applies to button labels on the frontend.
+* Fix: Resolved compatibility issues with SureForms fields placed inside wrapper blocks.
+* Fix: Responsive block styles no longer duplicate the full rule set.
+
 = 1.0.18 - Tuesday, 8th December 2026 =
 * Improvement: Added compatibility with WordPress v7.2.
+* Fix: This update addressed a security bug. Props to Tawfik Soliman for the responsible disclosure. Please make sure you are using the latest version on your website.
 
 = 1.0.17 - Wednesday, 2nd December 2026 =
 * Fix: Slider now respects the "reduce motion" setting — autoplay no longer starts under reduced motion or when focus leaves the slider, and stays stopped once a visitor interacts with it.

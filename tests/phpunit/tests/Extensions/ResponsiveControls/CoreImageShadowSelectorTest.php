@@ -43,6 +43,12 @@ class CoreImageShadowSelectorTest extends WP_UnitTestCase {
 	/**
 	 * Build a core/image fixture carrying the given `style` attribute.
 	 *
+	 * Spectra paints a core/image only once it holds a per-device value. An
+	 * image with desktop values alone keeps core's inline output (#1280). Every
+	 * fixture therefore gets a tablet padding, a group none of these tests
+	 * asserts on, so the desktop values under test are painted by Spectra. A
+	 * fixture's own `@tablet` layer is kept as it is.
+	 *
 	 * @since 1.0.10
 	 *
 	 * @param string $spectra_id The block instance id to target in assertions.
@@ -50,6 +56,8 @@ class CoreImageShadowSelectorTest extends WP_UnitTestCase {
 	 * @return string Block markup.
 	 */
 	private function image( $spectra_id, $style ) {
+		$style += array( '@tablet' => array( 'spacing' => array( 'padding' => array( 'top' => '1px' ) ) ) );
+
 		$attrs = wp_json_encode(
 			array(
 				'spectraId' => $spectra_id,

@@ -117,13 +117,6 @@
 		"slideCount": {
 			"type": "number"
 		},
-		"displayArrows": {
-			"type": "boolean",
-			"default": true
-		},
-		"displayDots": {
-			"type": "boolean"
-		},
 		"autoplaySpeed": {
 			"type": "number"
 		},

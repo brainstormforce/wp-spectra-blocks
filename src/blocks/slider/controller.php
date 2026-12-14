@@ -109,8 +109,6 @@ $loop          = $attributes['loop'] ?? false;
 $slider_height = $attributes['sliderHeight'] ?? '';
 
 $text_color       = $attributes['textColor'] ?? 'inherit';
-$navigation       = $attributes['navigation'] ?? true;
-$display_arrows   = $attributes['displayArrows'] ?? true;
 $pagination       = $attributes['pagination'] ?? true;
 $autoplay         = $attributes['autoplay'] ?? false;
 $autoplay_speed   = $attributes['autoplaySpeed'] ?? 3000;
@@ -119,6 +117,14 @@ $pause_on_hover   = $attributes['autoplayPauseOnHover'] ?? false;
 $on_interaction   = $attributes['autoplayPauseOnInteraction'] ?? false;
 $allow_touch_move = $attributes['allowTouchMove'] ?? true;
 $overflow         = $attributes['overflow'] ?? '';
+
+// `navigation` is the panel's "Show Navigation Arrows". Older content can also
+// carry `displayArrows: false` (written by the create-slider ability), which hid
+// the arrows with no control to bring them back. The attribute is no longer
+// registered, but WordPress still passes it here, so it is folded into
+// `navigation` until the post is saved again; the editor does the same as it
+// parses the block (`legacy-arrows.mjs`) (#1242).
+$navigation = ( $attributes['navigation'] ?? true ) && false !== ( $attributes['displayArrows'] ?? true );
 
 // Get background attributes.
 $background           = $attributes['background'] ?? null;

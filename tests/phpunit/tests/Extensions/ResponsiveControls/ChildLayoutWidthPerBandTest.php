@@ -52,7 +52,7 @@ class ChildLayoutWidthPerBandTest extends WP_UnitTestCase {
 		$t       = isset( $queries['@tablet'] ) ? strpos( $css, '@media ' . $queries['@tablet'] ) : false;
 		$m       = isset( $queries['@mobile'] ) ? strpos( $css, '@media ' . $queries['@mobile'] ) : false;
 		$segments = array(
-			'base'   => substr( $css, 0, false === $t ? strlen( $css ) : $t ),
+			'base'   => substr( $css, 0, false !== $t ? $t : ( false === $m ? strlen( $css ) : $m ) ),
 			'tablet' => false === $t ? '' : substr( $css, $t, ( false === $m ? strlen( $css ) : $m ) - $t ),
 			'mobile' => false === $m ? '' : substr( $css, $m ),
 		);
@@ -85,8 +85,17 @@ class ChildLayoutWidthPerBandTest extends WP_UnitTestCase {
 		);
 
 		$this->assertSame( 'flex-basis:120px;flex-grow:0;flex-shrink:1;', $flex['base'] );
-		$this->assertSame( 'flex-grow:1;flex-shrink:1;flex-basis:auto;', $flex['tablet'], 'Fill must drop the fixed basis.' );
-		$this->assertSame( 'flex-grow:0;flex-shrink:1;flex-basis:auto;', $flex['mobile'], 'Fit must reset both — it used to emit nothing and inherit 120px.' );
+		// A band now carries only what it changes from base; a property whose value
+		// matches base is inherited from the unqueried base band, not repeated (#945).
+		// The effective value at each width is unchanged.
+		// `flex-shrink:1` matches base, but the band keeps `flex-grow`/`flex-basis` (both of
+		// the `flex` family), so the family guard keeps it too — one harmless extra
+		// declaration that avoids the shorthand-reset class of bug (#1413 review).
+		$this->assertSame( 'flex-grow:1;flex-shrink:1;flex-basis:auto;', $flex['tablet'], 'Fill changes grow and basis; shrink matches base but is kept with its flex family.' );
+		// Fit changes only the basis, but basis differs from base, so the family guard keeps
+		// grow/shrink too (both match base — harmless, the effective style is unchanged, and
+		// the fixed 120px is still not inherited).
+		$this->assertSame( 'flex-grow:0;flex-shrink:1;flex-basis:auto;', $flex['mobile'], 'Fit changes the basis; grow and shrink match base but ride along with the flex family guard.' );
 	}
 
 	/**
