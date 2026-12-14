@@ -15,8 +15,10 @@
 
 namespace SpectraBlocks\Tests\GlobalStyles;
 
+use SpectraBlocks\AssetLoader;
 use SpectraBlocks\GlobalStyles\Engine;
 use SpectraBlocks\GlobalStyles\JitCache;
+use SpectraBlocks\StyleGuide\Engine as StyleGuideEngine;
 use WP_UnitTestCase;
 use ReflectionClass;
 
@@ -35,6 +37,18 @@ class EngineLayeringTest extends WP_UnitTestCase {
 	public function setUp(): void {
 		parent::setUp();
 		delete_option( Engine::OPTION_KEY_USER_CSS );
+	}
+
+	/**
+	 * Leave no editor screen behind ({@see self::show()}).
+	 *
+	 * @return void
+	 */
+	public function tearDown(): void {
+		unset( $_GET['post'], $_GET['postId'] );
+		$GLOBALS['pagenow'] = 'index.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- test-only editor screen.
+		set_current_screen( 'front' );
+		parent::tearDown();
 	}
 
 	/**
@@ -331,5 +345,164 @@ class EngineLayeringTest extends WP_UnitTestCase {
 			has_action( 'enqueue_block_assets', array( $instance, 'enqueue_jit_for_current_post' ) ),
 			'enqueue_jit_for_current_post must register even when Pro owns the named-class stylesheet.'
 		);
+	}
+
+	/**
+	 * A site sheet with one marker per bucket: the divider rule (`wrapperStyles`),
+	 * the site font (`rootStyles`), the root font size (`remBase`), the user's own
+	 * variable (`variables`), a site class and a keyframe.
+	 *
+	 * @return void
+	 */
+	private function seed_site_sheet(): void {
+		update_option(
+			Engine::OPTION_KEY_USER_CSS,
+			array(
+				'wrapperStyles' => array( '.band + .band::before' => array( 'border-top' => '7px dashed #c90001' ) ),
+				'rootStyles'    => array( 'font-family' => 'Courier New' ),
+				'remBase'       => '62.5%',
+				'variables'     => array( '--own-var' => '#123456' ),
+				'classes'       => array( 'site-card' => array( 'default' => array( 'color' => 'blue' ) ) ),
+				'keyframes'     => array( 'site-fade' => 'from { opacity: 0; } to { opacity: 1; }' ),
+			)
+		);
+	}
+
+	/**
+	 * A page, imported or not, with or without its own page Style Guide.
+	 *
+	 * @param bool $imported Carries the import marker.
+	 * @param bool $guide    Carries its own page Style Guide (what a standalone import writes).
+	 * @return int Post ID.
+	 */
+	private function page( bool $imported, bool $guide ): int {
+		$post_id = self::factory()->post->create( array( 'post_type' => 'page' ) );
+		if ( $imported ) {
+			update_post_meta( $post_id, AssetLoader::IMPORTED_MARKER_META_KEY, true );
+		}
+		if ( $guide ) {
+			update_post_meta(
+				$post_id,
+				StyleGuideEngine::OPTION_KEY,
+				array(
+					'version'       => 2,
+					'colors'        => array( 'primary' => '#b36b2c' ),
+					'custom_colors' => array(),
+				)
+			);
+		}
+		return $post_id;
+	}
+
+	/**
+	 * Show a page on one surface, as WordPress sets each one up: the front end
+	 * queries it, the post editor (`post.php?post=`) loads it as the global post,
+	 * the Site Editor (`site-editor.php?postId=`) carries it in the request only.
+	 *
+	 * @param string $surface `front`, `post-editor` or `site-editor`.
+	 * @param int    $post_id Post ID.
+	 * @return void
+	 */
+	private function show( string $surface, int $post_id ): void {
+		// phpcs:disable WordPress.WP.GlobalVariablesOverride.Prohibited -- test-only editor screens, reset in tearDown().
+		if ( 'front' === $surface ) {
+			$this->go_to( get_permalink( $post_id ) );
+		} elseif ( 'post-editor' === $surface ) {
+			set_current_screen( 'post' );
+			$GLOBALS['pagenow'] = 'post.php';
+			$GLOBALS['post']    = get_post( $post_id );
+			$_GET['post']       = (string) $post_id;
+		} else {
+			set_current_screen( 'site-editor' );
+			$GLOBALS['pagenow'] = 'site-editor.php';
+			$GLOBALS['post']    = null;
+			$_GET['postId']     = (string) $post_id;
+		}
+		// phpcs:enable WordPress.WP.GlobalVariablesOverride.Prohibited
+	}
+
+	/**
+	 * The pages and surfaces the site sheet is built for, and whether the page
+	 * there owns its design.
+	 *
+	 * @return array<string, array{0: string, 1: bool, 2: bool, 3: bool}> surface, imported, own guide, owns its design.
+	 */
+	public function own_design_cases(): array {
+		return array(
+			'front end: standalone import'               => array( 'front', true, true, true ),
+			'front end: import with no page guide'       => array( 'front', true, false, false ),
+			'front end: page guide with no import'       => array( 'front', false, true, false ),
+			'front end: plain page'                      => array( 'front', false, false, false ),
+			'post editor: standalone import'             => array( 'post-editor', true, true, true ),
+			'post editor: import with no page guide'     => array( 'post-editor', true, false, false ),
+			'post editor: plain page'                    => array( 'post-editor', false, false, false ),
+			'Site Editor: standalone import, full sheet' => array( 'site-editor', true, true, false ),
+		);
+	}
+
+	/**
+	 * A page that owns its design (a standalone import) takes only the user's own
+	 * variables from the site sheet, on the front end and in the post editor alike:
+	 * the site's rules match its class names (`.band + .band::before`) and repaint
+	 * it. Every other page, and the Site Editor, keeps the whole sheet.
+	 *
+	 * @dataProvider own_design_cases
+	 *
+	 * @param string $surface  Where the page is shown.
+	 * @param bool   $imported Carries the import marker.
+	 * @param bool   $guide    Carries its own page Style Guide.
+	 * @param bool   $own      Expected to own its design.
+	 * @return void
+	 */
+	public function test_a_page_that_owns_its_design_takes_only_the_users_variables( string $surface, bool $imported, bool $guide, bool $own ): void {
+		$this->seed_site_sheet();
+		$this->show( $surface, $this->page( $imported, $guide ) );
+
+		$css = (string) $this->invoke( 'build_sitewide_css', array( 'front' !== $surface ) );
+
+		$this->assertStringContainsString( '--own-var', $css, 'the user\'s own variables stay on every page' );
+		$rules = array(
+			'#c90001'     => 'the divider rule (wrapperStyles)',
+			'Courier New' => 'the site font (rootStyles)',
+		);
+		// `remBase` is a front-end root rule; the editor canvas never prints it.
+		if ( 'front' === $surface ) {
+			$rules['62.5%'] = 'the root font size (remBase)';
+		}
+		foreach ( $rules as $marker => $what ) {
+			if ( $own ) {
+				$this->assertStringNotContainsString( $marker, $css, "a page that owns its design takes no $what" );
+			} else {
+				$this->assertStringContainsString( $marker, $css, "this page keeps $what" );
+			}
+		}
+	}
+
+	/**
+	 * With Pro owning the utility sheet, the site sheet also carries the site's
+	 * classes and keyframes ({@see Engine::build_sitewide_css()}). A page that owns
+	 * its design keeps both: the classes are the user's own, and the importer merges
+	 * every page's keyframes site-wide.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 * @return void
+	 */
+	public function test_with_pro_a_page_that_owns_its_design_keeps_the_site_classes_and_keyframes(): void {
+		if ( ! class_exists( '\\SpectraBlocksPro\\Extensions\\GlobalStyles' ) ) {
+			eval( 'namespace SpectraBlocksPro\\Extensions; class GlobalStyles {}' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- test-only stub, isolated process.
+		}
+		$this->assertFalse( Engine::is_unified_render() );
+
+		$this->seed_site_sheet();
+		foreach ( array( 'front', 'post-editor' ) as $surface ) {
+			$this->show( $surface, $this->page( true, true ) );
+
+			$css = (string) $this->invoke( 'build_sitewide_css', array( 'front' !== $surface ) );
+
+			$this->assertStringContainsString( 'site-card', $css, "$surface: the site's classes stay" );
+			$this->assertStringContainsString( '@keyframes site-fade', $css, "$surface: the keyframes stay" );
+			$this->assertStringNotContainsString( '#c90001', $css, "$surface: the divider rule goes" );
+		}
 	}
 }

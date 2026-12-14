@@ -3,6 +3,18 @@
 	text-decoration: none;
 }
 
+// Default text alignment - specificity (0,0,0).
+// A label that wraps lays its lines out by `text-align`, and the default
+// `justify-content: center` only centers the label box. The editor centers the
+// lines through core's `.wp-block-button__link`, but WordPress loads that
+// stylesheet on the frontend only when a core Button is on the page, so the
+// lines fell back to the inherited `start`. Zero specificity keeps every real
+// rule ahead of this one: the authored Text Align in the per block CSS, core's
+// `has-text-align-*` classes in the editor, and theme or custom classes.
+:where(.wp-block-spectra-button) {
+	text-align: center;
+}
+
 // Static styles - specificity (0,1,0) and higher.
 .wp-block-spectra-button:where(div, button, a) {
 	display: inline-flex;

@@ -30,7 +30,7 @@ $icon_props = array(
 			</div>
 		</div>
 
-		<?php if ( $navigation && $display_arrows ) : ?>
+		<?php if ( $navigation ) : ?>
 			<div class="spectra-slider-navigation" role="group" aria-label="<?php esc_attr_e( 'Slider navigation controls', 'spectra-blocks' ); ?>">
 				<div 
 					class="swiper-button-prev" 

@@ -280,6 +280,7 @@ class HtmlSanitizer {
 				'size'                  => true,
 				'data-*'                => true,
 				'style'                 => true,
+				'tabindex'              => true,
 				// Explicit ARIA attributes.
 				'aria-activedescendant' => true,
 				'aria-atomic'           => true,
@@ -330,11 +331,14 @@ class HtmlSanitizer {
 				'aria-valuenow'         => true,
 				'aria-valuetext'        => true,
 			),
+			// `class` lets form scripts find a placeholder option: SureForms' dropdown
+			// reads `.srfm-dropdown-placeholder` and throws when it is missing.
 			'option'        => array(
 				'value'        => true,
 				'selected'     => true,
 				'disabled'     => true,
 				'label'        => true,
+				'class'        => true,
 				'option-value' => true,
 				'data-*'       => true,
 			),
@@ -378,6 +382,15 @@ class HtmlSanitizer {
 				'size'                  => true,
 				'src'                   => true,
 				'alt'                   => true,
+				'tabindex'              => true,
+				'role'                  => true,
+				// Plain-text settings SureForms reads from its inputs: each multiple-choice
+				// option's price (calculations, payments), the number field's format and
+				// the phone field's default country. Without them a form inside a wrapper
+				// block calculates 0, formats numbers US-style and starts phones on +1.
+				'option-value'          => true,
+				'format-type'           => true,
+				'default-country'       => true,
 				// Explicit ARIA attributes.
 				'aria-activedescendant' => true,
 				'aria-atomic'           => true,
@@ -732,6 +745,8 @@ class HtmlSanitizer {
 				'data-*'                => true,
 				'style'                 => true,
 				'form'                  => true,
+				'tabindex'              => true,
+				'role'                  => true,
 				// Explicit ARIA attributes.
 				'aria-activedescendant' => true,
 				'aria-atomic'           => true,
@@ -874,6 +889,14 @@ class HtmlSanitizer {
 			$merged['img']['srcset']   = true;
 			$merged['img']['sizes']    = true;
 			$merged['img']['decoding'] = true;
+		}
+
+		// Core's `span` allows only a few ARIA attributes. Icon-based form controls
+		// (SureForms rating stars) carry their checked/required state on a span, so
+		// keep those two as well.
+		if ( isset( $merged['span'] ) && is_array( $merged['span'] ) ) {
+			$merged['span']['aria-checked']  = true;
+			$merged['span']['aria-required'] = true;
 		}
 
 		// Custom tags do not inherit kses' global attributes, so a `<picture>` /

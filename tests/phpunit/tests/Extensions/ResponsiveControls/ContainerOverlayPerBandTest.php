@@ -52,7 +52,7 @@ class ContainerOverlayPerBandTest extends WP_UnitTestCase {
 		$t       = isset( $queries['@tablet'] ) ? strpos( $css, '@media ' . $queries['@tablet'] ) : false;
 		$m       = isset( $queries['@mobile'] ) ? strpos( $css, '@media ' . $queries['@mobile'] ) : false;
 		$segments = array(
-			'base'   => substr( $css, 0, false === $t ? strlen( $css ) : $t ),
+			'base'   => substr( $css, 0, false !== $t ? $t : ( false === $m ? strlen( $css ) : $m ) ),
 			'tablet' => false === $t ? '' : substr( $css, $t, ( false === $m ? strlen( $css ) : $m ) - $t ),
 			'mobile' => false === $m ? '' : substr( $css, $m ),
 		);
@@ -94,9 +94,11 @@ class ContainerOverlayPerBandTest extends WP_UnitTestCase {
 
 		$this->assertCount( 1, $rules['base'] );
 		$this->assertStringContainsString( 'background-image: var(--spectra-overlay-image, none)', $rules['base'][0], 'Desktop paints the overlay from its own band.' );
-		$this->assertSame( array( 'display: none;' ), $rules['tablet'], 'The video band hides the overlay pseudo-element.' );
-		$this->assertCount( 1, $rules['mobile'] );
-		$this->assertStringContainsString( 'background-image: var(--spectra-overlay-image, none)', $rules['mobile'][0], 'Mobile inherits the image and paints the overlay.' );
+		$this->assertSame( array( 'display: none;' ), $rules['tablet'], 'The video band hides the overlay pseudo-element — it differs from base, so it is kept.' );
+		// Mobile sets nothing, so it inherits the base overlay pseudo-element; the
+		// identical rule is no longer repeated in the band (#945). The overlay still
+		// paints at mobile, from the unqueried base rule.
+		$this->assertCount( 0, $rules['mobile'], 'Mobile inherits the base overlay; the identical rule is not re-emitted.' );
 	}
 
 	/**
@@ -142,9 +144,14 @@ class ContainerOverlayPerBandTest extends WP_UnitTestCase {
 			)
 		);
 
-		foreach ( array( 'base', 'tablet', 'mobile' ) as $band ) {
-			$this->assertCount( 1, $rules[ $band ], "{$band} carries the overlay rule; its variables say whether it shows." );
-			$this->assertStringContainsString( 'opacity: var(--spectra-overlay-opacity-value, 0)', $rules[ $band ][0] );
-		}
+		// The overlay pseudo-element is painted once on the base band and reads its
+		// per-band variables (`--spectra-overlay-opacity-value`, set where the overlay
+		// is configured) to decide whether it shows. The paint rule is identical across
+		// breakpoints, so the bands inherit it from the unqueried base rather than
+		// repeating it (#945) — the whole point of this attribute being variable-driven.
+		$this->assertCount( 1, $rules['base'], 'The overlay pseudo-element is painted once on the base band.' );
+		$this->assertStringContainsString( 'opacity: var(--spectra-overlay-opacity-value, 0)', $rules['base'][0] );
+		$this->assertCount( 0, $rules['tablet'], 'Tablet inherits the base paint rule; only its overlay variables differ.' );
+		$this->assertCount( 0, $rules['mobile'], 'Mobile inherits the base paint rule.' );
 	}
 }

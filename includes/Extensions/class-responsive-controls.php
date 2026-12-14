@@ -531,13 +531,13 @@ class ResponsiveControls {
 	 * through `spectra_blocks_responsive_attr_definitions`, so registering an
 	 * attribute there changes this generator's output — but the constant lives
 	 * here and Pro cannot reach it. A Pro-only release therefore serves stale
-	 * CSS unless a bump ships alongside it. This is one of those bumps: it
-	 * carries Pro's eleven login/register form colours.
+	 * CSS unless a bump ships alongside it. This bump carries the per-breakpoint
+	 * CSS dedupe (#945 / #1413), which changes the generated output.
 	 *
 	 * @var string
 	 * @since 1.0.0
 	 */
-	const CSS_GENERATOR_VERSION = '49';
+	const CSS_GENERATOR_VERSION = '51';
 
 	/**
 	 * Add inline responsive CSS only once per request.
@@ -913,6 +913,109 @@ class ResponsiveControls {
 
 		// Handle duplicate spectraIds after post save.
 		add_action( 'save_post', array( $this, 'ensure_unique_spectra_ids' ), 20, 2 );
+
+		// Move the responsive block CSS into <head> to prevent an unstyled flash.
+		// The CSS is attached to the virtual stylesheet while blocks render
+		// (render_block, during the_content) — after wp_head — so WordPress would
+		// otherwise flush it with the footer styles. See maybe_buffer_for_head_css().
+		add_action( 'template_redirect', array( $this, 'maybe_buffer_for_head_css' ) );
+	}
+
+	/**
+	 * Starts an output buffer that relocates the responsive block CSS into <head>.
+	 *
+	 * The responsive CSS is attached to the `spectra-responsive-styles` virtual
+	 * stylesheet with wp_add_inline_style() while blocks render on `render_block`,
+	 * which runs during the_content() — after wp_head() has already fired. The
+	 * handle is therefore flushed with the footer styles, so a page whose first
+	 * block sits near the top paints before the CSS is parsed and the block renders
+	 * without its width/flex rules for a moment (FOUC).
+	 *
+	 * Buffering the response and moving the single inline <style> into <head> fixes
+	 * the flash without a second render pass. Scoped to front-end HTML document
+	 * requests; the relocation itself no-ops when the handle is not present.
+	 *
+	 * @since x.x.x
+	 * @return void
+	 */
+	public function maybe_buffer_for_head_css() {
+		// Front-end HTML documents only. Admin, AJAX, REST and feeds either have
+		// no <head> or must not be buffered.
+		if ( is_admin() || wp_doing_ajax() || is_feed() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
+			return;
+		}
+
+		/**
+		 * Filters whether the responsive block CSS is relocated into <head>.
+		 *
+		 * Return false to keep WordPress's default placement (after the content).
+		 *
+		 * @since x.x.x
+		 *
+		 * @param bool $relocate Whether to buffer the response and move the CSS. Default true.
+		 */
+		if ( ! apply_filters( 'spectra_blocks_relocate_responsive_css_to_head', true ) ) {
+			return;
+		}
+
+		ob_start( array( $this, 'relocate_responsive_css_to_head' ) );
+	}
+
+	/**
+	 * Moves the responsive block CSS <style> tag into <head>.
+	 *
+	 * Output-buffer callback for maybe_buffer_for_head_css(). Finds the single
+	 * inline stylesheet WordPress prints for the `spectra-responsive-styles` handle
+	 * and splices it in just before </head>. Returns the markup unchanged when the
+	 * handle, the </head>, or the <style> tag is missing, or when the tag already
+	 * sits inside <head>.
+	 *
+	 * @since x.x.x
+	 * @param string $html The buffered page markup.
+	 * @return string The markup with the responsive CSS moved into <head>.
+	 */
+	public function relocate_responsive_css_to_head( $html ) {
+		if ( ! is_string( $html ) || '' === $html ) {
+			return $html;
+		}
+
+		$style_id = $this->style_handle . '-inline-css';
+
+		// Cheap bail-outs before the regex: both the inline style and a closing
+		// </head> must be present.
+		if ( false === strpos( $html, $style_id ) || false === stripos( $html, '</head>' ) ) {
+			return $html;
+		}
+
+		// Capture the inline <style> WordPress printed for the handle. Core emits
+		// the id with single quotes; allow either to stay robust.
+		if ( ! preg_match( '#<style id=([\'"])' . preg_quote( $style_id, '#' ) . '\1[^>]*>.*?</style>\s*#is', $html, $matches ) ) {
+			return $html;
+		}
+
+		$style_tag  = $matches[0];
+		$style_pos  = strpos( $html, $style_tag );
+		$head_close = stripos( $html, '</head>' );
+
+		// Already before </head> (e.g. a page with no body blocks) — nothing to do.
+		if ( false === $style_pos || $style_pos < $head_close ) {
+			return $html;
+		}
+
+		// Pull it out of the footer, then splice it in right before </head>. Uses
+		// string positions rather than preg_replace so CSS containing `$` or `\`
+		// cannot corrupt the replacement.
+		$html       = substr_replace( $html, '', $style_pos, strlen( $style_tag ) );
+		$head_close = stripos( $html, '</head>' );
+
+		// Removing a footer-placed <style> cannot drop the earlier </head>, so this
+		// is defensive: it narrows the type for static analysis and bails safely if
+		// the markup is ever malformed.
+		if ( false === $head_close ) {
+			return $html;
+		}
+
+		return substr_replace( $html, trim( $style_tag ) . "\n", $head_close, 0 );
 	}
 
 	/**
@@ -1638,6 +1741,20 @@ class ResponsiveControls {
 			return $block_content;
 		}
 
+		/*
+		 * A block whose saved markup carries its own styles (`core/image`) is
+		 * left alone unless it holds a value Spectra paints. Core already wrote
+		 * its base layer inline, so there is no CSS to generate and no ID to add.
+		 * See `skips_spectra_id()`.
+		 *
+		 * This has to run before `ensure_block_has_id()`. For such a block with
+		 * no saved ID, that method made up a random one on every request and
+		 * switched the CSS cache off for the whole page (#1280).
+		 */
+		if ( $this->skips_spectra_id( $block['blockName'] ?? '', $attrs ) ) {
+			return $block_content;
+		}
+
 		// Ensure the block has a unique ID for CSS targeting.
 		$this->ensure_block_has_id( $attrs );
 
@@ -2146,6 +2263,149 @@ class ResponsiveControls {
 	}
 
 	/**
+	 * Whether a block's saved markup carries its own styles.
+	 *
+	 * Spectra's blocks are server-rendered and painted by Spectra. Anything else
+	 * in scope (`core/image`, or a block added through
+	 * `spectra_blocks_responsive_supported_blocks`) has a real `save()`, so its
+	 * base layer is already in the post as inline styles. Mirrors
+	 * `savesAttributesToMarkup()` in JS.
+	 *
+	 * @since x.x.x
+	 * @param string $block_name The block name.
+	 * @return bool True for a block that is not Spectra's own.
+	 */
+	private function saves_attributes_to_markup( $block_name ) {
+		foreach ( $this->allowed_prefixes as $prefix ) {
+			if ( 0 === strpos( (string) $block_name, $prefix ) ) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Whether Spectra leaves a block without a `spectraId`.
+	 *
+	 * True for a block whose saved markup carries its own styles (`core/image`)
+	 * and that holds nothing Spectra paints through the ID. The renderer then
+	 * returns the block as saved, and the save-time pass in
+	 * `process_blocks_for_unique_ids()` gives it no ID (#1280). Both use this,
+	 * so a block that is saved without an ID is never given a random one when
+	 * it renders.
+	 *
+	 * A saved ID that comes with other Spectra attributes is still used, so a
+	 * feature held only in root attributes keeps the ID its CSS is scoped by
+	 * (Pro's Block Position reads its root attributes as well as `style`). A
+	 * saved ID with nothing else of Spectra's is the one the editor used to add
+	 * to every image on load, and is ignored.
+	 *
+	 * @since x.x.x
+	 * @param string               $block_name The block name.
+	 * @param array<string, mixed> $attrs      Block attributes.
+	 * @return bool True when the block gets no `spectraId`.
+	 */
+	private function skips_spectra_id( $block_name, $attrs ) {
+		return $this->saves_attributes_to_markup( $block_name )
+			&& ! $this->block_uses_spectra_id( $attrs )
+			&& ( empty( $attrs['spectraId'] ) || ! $this->has_other_spectra_attributes( $attrs ) );
+	}
+
+	/**
+	 * Whether a block holds a value Spectra styles through its `spectraId`.
+	 *
+	 * On a block whose saved markup carries its own styles, only two kinds of
+	 * value go through the ID: a per-device value (core's viewport states, or a
+	 * device layer of the store), and a Spectra-only property in `style`, next
+	 * to core's groups. Pro's Block Position is the one `core/image` has.
+	 * Mirrors `usesSpectraId()` in JS, which decides when the editor creates
+	 * the ID.
+	 *
+	 * Gives the same answer for the attributes as saved (on `save_post`) and as
+	 * `render_block` sees them. The `render_block_data` passes only move
+	 * per-device values between the viewport states and the store's device
+	 * layers, both of which count here, or write the store's `base` layer,
+	 * which doesn't. For example, `remove_conflicting_core_attributes()` may
+	 * take a group out of a viewport state, but `build_store_from_style()`
+	 * copied it into the store's device layer first.
+	 *
+	 * @since x.x.x
+	 * @param array<string, mixed> $attrs Block attributes.
+	 * @return bool True when the block needs a `spectraId`.
+	 */
+	private function block_uses_spectra_id( $attrs ) {
+		$style = isset( $attrs['style'] ) && is_array( $attrs['style'] ) ? $attrs['style'] : array();
+		$store = isset( $attrs['responsiveControls'] ) && is_array( $attrs['responsiveControls'] ) ? $attrs['responsiveControls'] : array();
+
+		foreach ( array( '@tablet', '@mobile' ) as $state ) {
+			if ( self::has_value( $style[ $state ] ?? null ) ) {
+				return true;
+			}
+		}
+
+		foreach ( $store as $device => $values ) {
+			if ( 'base' !== $device && 'lg' !== $device && self::has_value( $values ) ) {
+				return true;
+			}
+		}
+
+		foreach ( $style as $key => $value ) {
+			if ( 0 === strpos( (string) $key, 'spectra' ) && self::has_value( $value ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Whether a block carries a Spectra attribute besides its ID.
+	 *
+	 * Post content only stores attributes that differ from their defaults, so
+	 * any `spectra*` root attribute here is a feature someone turned on.
+	 *
+	 * @since x.x.x
+	 * @param array<string, mixed> $attrs Block attributes.
+	 * @return bool True when another `spectra*` attribute has a value.
+	 */
+	private function has_other_spectra_attributes( $attrs ) {
+		foreach ( $attrs as $key => $value ) {
+			if ( 'spectraId' !== $key && 0 === strpos( (string) $key, 'spectra' ) && self::has_value( $value ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Whether a value is set: not null, not an empty string, and for an array,
+	 * at least one member that is set. Like `hasValue()` in JS.
+	 *
+	 * @since x.x.x
+	 * @param mixed $value The value to check.
+	 * @return bool True when the value is set.
+	 */
+	private static function has_value( $value ) {
+		if ( null === $value || '' === $value ) {
+			return false;
+		}
+
+		if ( is_array( $value ) ) {
+			foreach ( $value as $member ) {
+				if ( self::has_value( $member ) ) {
+					return true;
+				}
+			}
+
+			return false;
+		}
+
+		return true;
+	}
+
+	/**
 	 * Retrieve or generate cached responsive CSS for a block instance.
 	 *
 	 * Uses a stable cache key (`spectra_blocks_responsive_css_{$spectra_id}`) and stores
@@ -2459,8 +2719,8 @@ class ResponsiveControls {
 			// Generate style-layout-specific CSS for this device.
 			$style_layout_css = $this->generate_style_layout_css( $responsive_controls, $device, $layout_specificity_selector );
 
-			// Extract text alignment for special handling.
-			$text_align = $device_styles['typography']['textAlign'] ?? '';
+			// Extract text alignment for special handling. Flex blocks keep theirs under `spectra_flex`.
+			$text_align = $device_styles['typography']['textAlign'] ?? ( $device_styles['spectra_flex']['textAlign'] ?? '' );
 
 			// Extract justify-content for flex blocks.
 			$justify_content = $device_styles['spectra_flex']['justifyContent'] ?? '';
@@ -2640,6 +2900,15 @@ class ResponsiveControls {
 		// Combine all device CSS into a single string.
 		$css = implode( ' ', $styles );
 
+		// Collapse the per-breakpoint duplication (#945). Each band is compiled as
+		// its full merged rule set (band over base), so every desktop declaration
+		// was written again, unchanged, inside the tablet and mobile media queries
+		// — a single container measured 86-89% identical copies. This drops, from
+		// each band, only the declarations whose effective value equals the base
+		// band's (cascade-safe: the base band is unqueried, so it already applies
+		// at every width) and leaves every surviving byte untouched.
+		$css = self::deduplicate_responsive_css( $css );
+
 		/**
 		 * Filter to modify the complete responsive CSS for a block instance.
 		 *
@@ -2685,6 +2954,500 @@ class ResponsiveControls {
 		$css = apply_filters( 'spectra_blocks_responsive_css', $css, $spectra_id, $block_name );
 
 		return $css;
+	}
+
+	/**
+	 * Remove the per-breakpoint duplication from a block's responsive CSS (#945).
+	 *
+	 * Each band is compiled as its full merged rule set (band over base), so the
+	 * generator writes every base/desktop declaration again, unchanged, inside the
+	 * tablet and mobile media queries. This drops, from each `@media` band, only the
+	 * declarations whose EFFECTIVE value for a selector + property equals the base
+	 * band's — cascade-safe, because the base band is unqueried and already applies
+	 * at every width. A band rule that is left with no declarations is removed, and
+	 * a band with no rules left is removed whole.
+	 *
+	 * It is deliberately a splice, not a re-serialisation: every surviving byte —
+	 * the base band, untouched bands, and the declarations a band genuinely changes
+	 * — is left EXACTLY as the generator emitted it (same order, spacing and
+	 * trailing semicolons), so nothing but the redundant copies changes.
+	 *
+	 * @since x.x.x
+	 * @param string $css The combined base + `@media` CSS for one block instance.
+	 * @return string The CSS with base-identical band declarations removed.
+	 */
+	private static function deduplicate_responsive_css( $css ) {
+		if ( ! is_string( $css ) || false === strpos( $css, '@media' ) ) {
+			return $css;
+		}
+
+		$nodes    = self::split_css_nodes( $css );
+		$base_map = array();
+		foreach ( $nodes as $node ) {
+			if ( 'rule' !== $node['type'] ) {
+				continue;
+			}
+			$selector = self::normalize_css_selector( self::css_text( $node['prelude'] ) );
+			foreach ( self::parse_css_declarations( self::css_text( $node['body'] ) ) as $decl ) {
+				$base_map[ $selector ][ self::css_text( $decl[0] ) ] = self::css_text( $decl[1] );
+			}
+		}
+
+		$edits = array();
+		foreach ( $nodes as $node ) {
+			if ( 'at' !== $node['type'] || 0 !== stripos( self::css_text( $node['prelude'] ), '@media' ) ) {
+				continue;
+			}
+
+			$body     = self::css_text( $node['body'] );
+			$new_body = self::prune_media_band( $body, $base_map );
+
+			if ( ! self::band_has_rules( $new_body ) ) {
+				$edits[] = array( self::css_int( $node['start'] ), self::css_int( $node['end'] ), '' );
+			} elseif ( $new_body !== $body ) {
+				$edits[] = array( self::css_int( $node['body_start'] ), self::css_int( $node['body_end'] ), $new_body );
+			}
+		}
+
+		return self::apply_css_edits( $css, $edits );
+	}
+
+	/**
+	 * Split a CSS string into top-level nodes, aware of braces, parens and quotes.
+	 *
+	 * Each node records its byte offsets so a caller can splice in place: a style
+	 * rule `array( 'type' => 'rule', 'prelude', 'body', 'start', 'end',
+	 * 'body_start', 'body_end' )` or an at-rule with the same keys and
+	 * `'type' => 'at'`. Parens and strings are tracked so `url(data:…;base64,…{})`
+	 * and quoted values never split the stream.
+	 *
+	 * @since x.x.x
+	 * @param string $css CSS to split.
+	 * @return array<int, array<string, mixed>> Ordered nodes with offsets.
+	 */
+	private static function split_css_nodes( $css ) {
+		$nodes     = array();
+		$len       = strlen( $css );
+		$i         = 0;
+		$buf_start = 0;
+		$buf       = '';
+		$paren     = 0;
+		$quote     = '';
+
+		while ( $i < $len ) {
+			$char = $css[ $i ];
+
+			if ( '' !== $quote ) {
+				$buf .= $char;
+				if ( $char === $quote && '\\' !== $css[ $i - 1 ] ) {
+					$quote = '';
+				}
+				++$i;
+				continue;
+			}
+
+			if ( '"' === $char || "'" === $char ) {
+				$quote = $char;
+				$buf  .= $char;
+				++$i;
+				continue;
+			}
+
+			if ( '(' === $char ) {
+				++$paren;
+				$buf .= $char;
+				++$i;
+				continue;
+			}
+
+			if ( ')' === $char ) {
+				$paren = max( 0, $paren - 1 );
+				$buf  .= $char;
+				++$i;
+				continue;
+			}
+
+			if ( '{' === $char && 0 === $paren ) {
+				$depth      = 1;
+				$j          = $i + 1;
+				$body_start = $j;
+				$body_quote = '';
+				$body_paren = 0;
+
+				while ( $j < $len ) {
+					$inner = $css[ $j ];
+
+					if ( '' !== $body_quote ) {
+						if ( $inner === $body_quote && '\\' !== $css[ $j - 1 ] ) {
+							$body_quote = '';
+						}
+						++$j;
+						continue;
+					}
+
+					if ( '"' === $inner || "'" === $inner ) {
+						$body_quote = $inner;
+						++$j;
+						continue;
+					}
+
+					if ( '(' === $inner ) {
+						++$body_paren;
+						++$j;
+						continue;
+					}
+
+					if ( ')' === $inner ) {
+						$body_paren = max( 0, $body_paren - 1 );
+						++$j;
+						continue;
+					}
+
+					if ( 0 === $body_paren && '{' === $inner ) {
+						++$depth;
+					}
+
+					if ( 0 === $body_paren && '}' === $inner ) {
+						--$depth;
+						if ( 0 === $depth ) {
+							break;
+						}
+					}
+
+					++$j;
+				}
+
+				$prelude = trim( $buf );
+				$nodes[] = array(
+					'type'       => ( '' !== $prelude && '@' === $prelude[0] ) ? 'at' : 'rule',
+					'prelude'    => $prelude,
+					'body'       => substr( $css, $body_start, $j - $body_start ),
+					'start'      => $buf_start,
+					'end'        => $j + 1,
+					'body_start' => $body_start,
+					'body_end'   => $j,
+				);
+
+				$i         = $j + 1;
+				$buf       = '';
+				$buf_start = $i;
+				continue;
+			}
+
+			if ( '' === $buf ) {
+				$buf_start = $i;
+			}
+			$buf .= $char;
+			++$i;
+		}
+
+		return $nodes;
+	}
+
+	/**
+	 * Collapse whitespace in a selector so base and band selectors compare equal.
+	 *
+	 * @since x.x.x
+	 * @param string $selector Raw selector text.
+	 * @return string Normalised selector.
+	 */
+	private static function normalize_css_selector( $selector ) {
+		return trim( (string) preg_replace( '/\s+/', ' ', $selector ) );
+	}
+
+	/**
+	 * Parse a rule body into declarations with their delete-spans.
+	 *
+	 * Each entry is `array( property, value, delete_start, delete_end )`, where the
+	 * delete range covers the declaration and its trailing `;`, so a caller can
+	 * remove one declaration and its separator while leaving the rest byte-identical.
+	 * Splits on `;` at paren depth zero and on the first `:` of each declaration, so
+	 * a `url()` value or a `data:` URI is never cut.
+	 *
+	 * @since x.x.x
+	 * @param string $body Declarations between a rule's braces.
+	 * @return array<int, array{0: string, 1: string, 2: int, 3: int}> Declarations with spans.
+	 */
+	private static function parse_css_declarations( $body ) {
+		$decls     = array();
+		$len       = strlen( $body );
+		$i         = 0;
+		$paren     = 0;
+		$quote     = '';
+		$seg_start = 0;
+
+		$emit = static function ( $segment_start, $segment_end, $delete_end ) use ( &$decls, $body ) {
+			$segment = substr( $body, $segment_start, $segment_end - $segment_start );
+			if ( '' === trim( $segment ) ) {
+				return;
+			}
+
+			$colon = -1;
+			$depth = 0;
+			$inner = '';
+			$count = strlen( $segment );
+			for ( $k = 0; $k < $count; ++$k ) {
+				$char = $segment[ $k ];
+				if ( '' !== $inner ) {
+					if ( $char === $inner && '\\' !== $segment[ $k - 1 ] ) {
+						$inner = '';
+					}
+					continue;
+				}
+				if ( '"' === $char || "'" === $char ) {
+					$inner = $char;
+					continue;
+				}
+				if ( '(' === $char ) {
+					++$depth;
+					continue;
+				}
+				if ( ')' === $char ) {
+					$depth = max( 0, $depth - 1 );
+					continue;
+				}
+				if ( ':' === $char && 0 === $depth ) {
+					$colon = $k;
+					break;
+				}
+			}
+
+			if ( $colon < 0 ) {
+				return;
+			}
+
+			$prop = strtolower( trim( substr( $segment, 0, $colon ) ) );
+			$val  = trim( substr( $segment, $colon + 1 ) );
+			if ( '' !== $prop ) {
+				$decls[] = array( $prop, $val, $segment_start, $delete_end );
+			}
+		};
+
+		while ( $i < $len ) {
+			$char = $body[ $i ];
+
+			if ( '' !== $quote ) {
+				if ( $char === $quote && '\\' !== $body[ $i - 1 ] ) {
+					$quote = '';
+				}
+				++$i;
+				continue;
+			}
+
+			if ( '"' === $char || "'" === $char ) {
+				$quote = $char;
+				++$i;
+				continue;
+			}
+
+			if ( '(' === $char ) {
+				++$paren;
+				++$i;
+				continue;
+			}
+
+			if ( ')' === $char ) {
+				$paren = max( 0, $paren - 1 );
+				++$i;
+				continue;
+			}
+
+			if ( ';' === $char && 0 === $paren ) {
+				$emit( $seg_start, $i, $i + 1 );
+				$seg_start = $i + 1;
+				++$i;
+				continue;
+			}
+
+			++$i;
+		}
+
+		$emit( $seg_start, $len, $len );
+
+		return $decls;
+	}
+
+	/**
+	 * Apply `array( start, end, replacement )` edits to a string, right to left.
+	 *
+	 * @since x.x.x
+	 * @param string                                       $str   String to edit.
+	 * @param array<int, array{0: int, 1: int, 2: string}> $edits Edits to apply.
+	 * @return string The edited string.
+	 */
+	private static function apply_css_edits( $str, $edits ) {
+		usort(
+			$edits,
+			static function ( $a, $b ) {
+				return $b[0] - $a[0];
+			}
+		);
+
+		foreach ( $edits as $edit ) {
+			$str = substr( $str, 0, self::css_int( $edit[0] ) ) . self::css_text( $edit[2] ) . substr( $str, self::css_int( $edit[1] ) );
+		}
+
+		return $str;
+	}
+
+	/**
+	 * Prune one `@media` band body against the base map, splicing in place.
+	 *
+	 * A property is dropped only when its effective value across the band equals the
+	 * base band's value for the same selector — whatever intermediate values a band
+	 * carried were already overridden to that effective value, and the unqueried base
+	 * produces the same result at the band's width. Everything kept stays verbatim.
+	 *
+	 * @since x.x.x
+	 * @param string                               $body     The band's inner CSS.
+	 * @param array<string, array<string, string>> $base_map Base selector/property values.
+	 * @return string The band body with base-identical declarations removed.
+	 */
+	private static function prune_media_band( $body, $base_map ) {
+		$rules = self::split_css_nodes( $body );
+
+		$effective = array();
+		foreach ( $rules as $rule ) {
+			if ( 'rule' !== $rule['type'] ) {
+				continue;
+			}
+			$selector = self::normalize_css_selector( self::css_text( $rule['prelude'] ) );
+			foreach ( self::parse_css_declarations( self::css_text( $rule['body'] ) ) as $decl ) {
+				$effective[ $selector ][ self::css_text( $decl[0] ) ] = self::css_text( $decl[1] );
+			}
+		}
+
+		// Property families the band keeps (value differs from base), under any selector.
+		// A longhand that equals base must NOT be pruned when the band keeps a shorthand
+		// — or any sibling — of the same family: the shorthand would otherwise reset the
+		// removed longhand to its default on that device (e.g. a band's `mask:` resetting a
+		// pruned `mask-size`). Band-global, because a kept override under one rule — such as
+		// core's constrained-layout width winning once Spectra's equal-specificity rule is
+		// removed — can expose another rule's base-matching value. See #1413 review.
+		$kept_families = array();
+		foreach ( $effective as $sel => $props ) {
+			foreach ( $props as $prop => $value ) {
+				if ( ( $base_map[ $sel ][ $prop ] ?? null ) !== $value ) {
+					$kept_families[ self::css_property_family( $prop ) ] = true;
+				}
+			}
+		}
+
+		$edits = array();
+		foreach ( $rules as $rule ) {
+			if ( 'rule' !== $rule['type'] ) {
+				continue;
+			}
+
+			$selector = self::normalize_css_selector( self::css_text( $rule['prelude'] ) );
+			$decls    = self::parse_css_declarations( self::css_text( $rule['body'] ) );
+			if ( empty( $decls ) ) {
+				continue;
+			}
+
+			$redundant  = array();
+			$kept_count = 0;
+			foreach ( $decls as $decl ) {
+				$prop       = self::css_text( $decl[0] );
+				$base_value = $base_map[ $selector ][ $prop ] ?? null;
+				if (
+					null !== $base_value
+					&& ( $effective[ $selector ][ $prop ] ?? null ) === $base_value
+					&& ! isset( $kept_families[ self::css_property_family( $prop ) ] )
+				) {
+					$redundant[] = $decl;
+				} else {
+					++$kept_count;
+				}
+			}
+
+			if ( empty( $redundant ) ) {
+				continue;
+			}
+
+			if ( 0 === $kept_count ) {
+				$edits[] = array( self::css_int( $rule['start'] ), self::css_int( $rule['end'] ), '' );
+				continue;
+			}
+
+			$body_edits = array();
+			foreach ( $redundant as $decl ) {
+				$body_edits[] = array( self::css_int( $decl[2] ), self::css_int( $decl[3] ), '' );
+			}
+			$new_rule_body = self::apply_css_edits( self::css_text( $rule['body'] ), $body_edits );
+			$edits[]       = array( self::css_int( $rule['body_start'] ), self::css_int( $rule['body_end'] ), $new_rule_body );
+		}
+
+		return self::apply_css_edits( $body, $edits );
+	}
+
+	/**
+	 * The shorthand family a declaration belongs to, for the dedupe guard.
+	 *
+	 * Keyed so a longhand (`mask-size`, `border-top-color`) shares a family with its
+	 * shorthand (`mask`, `border`) and its siblings, so the band dedupe never drops a
+	 * longhand while a resetting shorthand of the same family stays. Custom properties
+	 * are their own family; the physical-side and gap groups are mapped by name.
+	 *
+	 * @since x.x.x
+	 * @param string $prop The CSS property name (already lower-cased by the parser).
+	 * @return string The family key.
+	 */
+	private static function css_property_family( $prop ) {
+		if ( 0 === strpos( $prop, '--' ) ) {
+			return $prop;
+		}
+		if ( in_array( $prop, array( 'top', 'right', 'bottom', 'left' ), true ) ) {
+			return 'inset';
+		}
+		if ( in_array( $prop, array( 'row-gap', 'column-gap' ), true ) ) {
+			return 'gap';
+		}
+		// mask-size → mask, -webkit-mask-size → -webkit-mask, border-top-color → border.
+		return preg_match( '/^(-[a-z]+-)?[a-z]+/', $prop, $matches ) ? $matches[0] : $prop;
+	}
+
+	/**
+	 * Whether a band body still carries at least one rule with a declaration.
+	 *
+	 * @since x.x.x
+	 * @param string $body Band body.
+	 * @return bool True when a non-empty rule remains.
+	 */
+	private static function band_has_rules( $body ) {
+		foreach ( self::split_css_nodes( $body ) as $rule ) {
+			if ( 'rule' === $rule['type'] && ! empty( self::parse_css_declarations( self::css_text( $rule['body'] ) ) ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Coerce a decoded CSS token to a string, defaulting any other shape to empty.
+	 *
+	 * The parser's nodes are typed loosely (`array<string, mixed>`), so selectors,
+	 * bodies and declaration halves read back as `mixed`; this keeps the call sites
+	 * free of repeated `is_string()` guards.
+	 *
+	 * @since x.x.x
+	 * @param mixed $value Token value from the parser.
+	 * @return string The value when it is a string, otherwise an empty string.
+	 */
+	private static function css_text( $value ) {
+		return is_string( $value ) ? $value : '';
+	}
+
+	/**
+	 * Coerce a decoded CSS offset to an int, defaulting any other shape to zero.
+	 *
+	 * @since x.x.x
+	 * @param mixed $value Offset from the parser.
+	 * @return int The value when it is an int, otherwise zero.
+	 */
+	private static function css_int( $value ) {
+		return is_int( $value ) ? $value : 0;
 	}
 
 	/**
@@ -3525,6 +4288,15 @@ class ResponsiveControls {
 
 						// Store in a custom section for manual CSS generation.
 						$compiled_styles['spectra_flex']['justifyContent'] = $justify_content_value;
+
+						/*
+						 * justify-content only moves the label box. Once the label wraps
+						 * onto several lines, its lines follow `text-align`, which core's
+						 * `.wp-block-button__link` pins to center. Keep the authored value
+						 * so wrapped lines align the same way as in the editor, where
+						 * core's `has-text-align-*` class sets it.
+						 */
+						$compiled_styles['spectra_flex']['textAlign'] = $text_align_value;
 					} else {
 						$value = $responsive_controls[ $device ]['style']['typography'][ $property ];
 
@@ -4105,8 +4877,17 @@ class ResponsiveControls {
 	 */
 	private function process_blocks_for_unique_ids( $blocks, &$seen_ids, &$modified ) {
 		foreach ( $blocks as &$block ) {
-			// Skip if not a Spectra block.
-			if ( ! isset( $block['blockName'] ) || ! $this->should_apply_responsive_controls( $block ) ) {
+			/*
+			 * Skip a block out of scope, and a block that saves its own markup
+			 * with nothing Spectra paints through the ID. Without the second
+			 * check, saving a page with any Spectra block gave every image an
+			 * ID (#1280).
+			 */
+			if (
+				! isset( $block['blockName'] )
+				|| ! $this->should_apply_responsive_controls( $block )
+				|| $this->skips_spectra_id( $block['blockName'], $block['attrs'] ?? array() )
+			) {
 				// Still process inner blocks if they exist.
 				if ( ! empty( $block['innerBlocks'] ) ) {
 					$block['innerBlocks'] = $this->process_blocks_for_unique_ids( $block['innerBlocks'], $seen_ids, $modified );
